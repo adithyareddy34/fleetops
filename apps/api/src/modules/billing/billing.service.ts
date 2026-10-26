@@ -14,6 +14,7 @@ import {
 import {
   NotFoundError,
   BadRequestError,
+  ConflictError,
 } from '../../common/errors';
 
 export class BillingService {
@@ -155,6 +156,25 @@ export class BillingService {
         throw new BadRequestError(
           `Overpayment rejected. Maximum remaining balance is ₹${(invoice.totalPaise - currentPaid) / 100}.`
         );
+      }
+
+      // Check payment referenceId idempotency
+      if (data.referenceId) {
+        const [existingPayment] = await tx
+          .select()
+          .from(paymentRecords)
+          .where(
+            and(
+              eq(paymentRecords.organizationId, orgId),
+              eq(paymentRecords.referenceId, data.referenceId)
+            )
+          );
+
+        if (existingPayment) {
+          throw new ConflictError(
+            `A payment with reference ID '${data.referenceId}' has already been processed for this organization.`
+          );
+        }
       }
 
       // 1. Insert payment record

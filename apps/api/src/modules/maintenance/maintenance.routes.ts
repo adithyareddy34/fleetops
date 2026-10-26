@@ -41,6 +41,24 @@ export async function maintenanceRoutes(app: FastifyInstance) {
     }
   );
 
+  // Cancel Maintenance Ticket & Release Lock
+  app.post(
+    '/:id/cancel',
+    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const paramsSchema = z.object({ id: z.string().uuid() });
+      const { id } = paramsSchema.parse(request.params);
+      const data = (request.body || {}) as { reason?: string };
+
+      const record = await maintenanceService.cancelMaintenance(
+        request.organization.id,
+        id,
+        data
+      );
+      return reply.send({ success: true, data: record });
+    }
+  );
+
   // List Maintenance Records
   app.get(
     '/',

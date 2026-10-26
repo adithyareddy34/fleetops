@@ -26,3 +26,9 @@ export const queryMaintenanceSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type QueryMaintenanceInput = z.infer<typeof queryMaintenanceSchema>;
+
+export const cancelMaintenanceSchema = z.object({
+  reason: z.string().max(500).optional(),
+});
+export type CancelMaintenanceInput = z.infer<typeof cancelMaintenanceSchema>;
+

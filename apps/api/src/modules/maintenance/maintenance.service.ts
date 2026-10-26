@@ -8,6 +8,7 @@ import {
 import {
   ScheduleMaintenanceInput,
   CompleteMaintenanceInput,
+  CancelMaintenanceInput,
   QueryMaintenanceInput,
 } from '@fleetops/contracts';
 import {
@@ -110,6 +111,55 @@ export class MaintenanceService {
         .returning();
 
       // 2. Release allocation
+      await tx
+        .delete(equipmentAllocations)
+        .where(eq(equipmentAllocations.maintenanceId, id));
+
+      // 3. Set equipment back to AVAILABLE
+      await tx
+        .update(equipment)
+        .set({
+          status: 'AVAILABLE',
+          updatedAt: new Date(),
+        })
+        .where(eq(equipment.id, record.equipmentId));
+
+      return updated;
+    });
+  }
+
+  async cancelMaintenance(
+    orgId: string,
+    id: string,
+    data: CancelMaintenanceInput
+  ) {
+    return db.transaction(async (tx) => {
+      const [record] = await tx
+        .select()
+        .from(maintenanceRecords)
+        .where(and(eq(maintenanceRecords.id, id), eq(maintenanceRecords.organizationId, orgId)))
+        .for('update');
+
+      if (!record) {
+        throw new NotFoundError('Maintenance record not found.');
+      }
+
+      if (record.status !== 'SCHEDULED' && record.status !== 'IN_PROGRESS') {
+        throw new BadRequestError(`Cannot cancel maintenance in status '${record.status}'.`);
+      }
+
+      // 1. Update ticket
+      const [updated] = await tx
+        .update(maintenanceRecords)
+        .set({
+          status: 'CANCELLED',
+          notes: data.reason ? `Cancellation reason: ${data.reason}` : record.notes,
+          updatedAt: new Date(),
+        })
+        .where(eq(maintenanceRecords.id, id))
+        .returning();
+
+      // 2. Release GiST allocation lock
       await tx
         .delete(equipmentAllocations)
         .where(eq(equipmentAllocations.maintenanceId, id));

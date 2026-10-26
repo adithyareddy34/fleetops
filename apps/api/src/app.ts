@@ -62,21 +62,25 @@ export function buildApp(): FastifyInstance {
   app.register(
     async (v1) => {
       const { authRoutes } = await import('./modules/auth/auth.routes');
+      const { organizationsRoutes } = await import('./modules/organizations/organizations.routes');
       const { equipmentRoutes } = await import('./modules/equipment/equipment.routes');
       const { bookingsRoutes } = await import('./modules/bookings/bookings.routes');
       const { rentalsRoutes } = await import('./modules/rentals/rentals.routes');
       const { maintenanceRoutes } = await import('./modules/maintenance/maintenance.routes');
       const { billingRoutes } = await import('./modules/billing/billing.routes');
       const { dashboardRoutes } = await import('./modules/dashboard/dashboard.routes');
+      const { auditRoutes } = await import('./modules/audit/audit.routes');
       const { notificationsRoutes } = await import('./modules/notifications/notifications.routes');
 
       v1.register(authRoutes, { prefix: '/auth' });
+      v1.register(organizationsRoutes, { prefix: '/organizations' });
       v1.register(equipmentRoutes, { prefix: '/equipment' });
       v1.register(bookingsRoutes, { prefix: '/bookings' });
       v1.register(rentalsRoutes, { prefix: '/rentals' });
       v1.register(maintenanceRoutes, { prefix: '/maintenance' });
       v1.register(billingRoutes, { prefix: '/invoices' });
       v1.register(dashboardRoutes, { prefix: '/dashboard' });
+      v1.register(auditRoutes, { prefix: '/audit' });
       v1.register(notificationsRoutes, { prefix: '/notifications' });
     },
     { prefix: '/api/v1' }

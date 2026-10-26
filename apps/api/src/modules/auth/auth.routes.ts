@@ -1,10 +1,13 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { authService, SessionResult } from './auth.service';
-import { authenticate, verifyCsrf } from '../../common/guards/auth';
+import { authenticate, requireRole, verifyCsrf } from '../../common/guards/auth';
 import {
   registerOrganizationSchema,
   registerCustomerSchema,
   loginSchema,
+  createStaffSchema,
+  changePasswordSchema,
+  queryUsersSchema,
 } from '@fleetops/contracts';
 import { z } from 'zod';
 
@@ -140,4 +143,51 @@ export async function authRoutes(app: FastifyInstance) {
       });
     }
   );
+
+  // Create Staff Member (Admin only)
+  app.post(
+    '/staff',
+    { preHandler: [authenticate, requireRole('ADMIN'), verifyCsrf] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const data = createStaffSchema.parse(request.body);
+      const staffMember = await authService.createStaff(request.organization.id, data);
+      return reply.status(201).send({
+        success: true,
+        data: staffMember,
+      });
+    }
+  );
+
+  // Change Password (Authenticated)
+  app.post(
+    '/change-password',
+    { preHandler: [authenticate, verifyCsrf] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const data = changePasswordSchema.parse(request.body);
+      const result = await authService.changePassword(
+        request.user.id,
+        request.organization.id,
+        data
+      );
+      return reply.status(200).send({
+        success: true,
+        data: result,
+      });
+    }
+  );
+
+  // List Organization Users (Admin & Staff)
+  app.get(
+    '/users',
+    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF')] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const query = queryUsersSchema.parse(request.query);
+      const result = await authService.listUsers(request.organization.id, query);
+      return reply.status(200).send({
+        success: true,
+        data: result,
+      });
+    }
+  );
 }
+

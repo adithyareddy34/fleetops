@@ -157,6 +157,13 @@ pnpm test
    - Immutable append-only audit trail logging.
    - Notification dispatch and read receipts.
    - Security controls: RBAC role rejection, unauthenticated rejection.
+5. **`src/tests/enterprise-hardening.test.ts`**:
+   - Staff user creation & RBAC customer restrictions (403).
+   - Password change with old hash verification.
+   - Yard staff equipment meter updates.
+   - Maintenance cancellation with GiST allocation release.
+   - Net-15 invoice payment terms & payment idempotency (409 Conflict).
+   - Public organization slug lookup & audit trail endpoint.
 
 ---
 
@@ -183,7 +190,9 @@ docker run -d \
 
 ## Documentation
 
+- **[Enterprise Production Readiness Audit Report](docs/PRODUCTION_READINESS_AUDIT.md)**
 - **[System Architecture & State Machines](docs/architecture/system-overview.md)**
 - **[Database Schema & Concurrency Constraints](docs/database/schema-and-constraints.md)**
 - **[REST API Endpoint Reference](docs/api/endpoints.md)**
 - **[Implementation Progress Tracker](docs/IMPLEMENTATION_PROGRESS.md)**
+

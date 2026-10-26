@@ -245,6 +245,9 @@ export class RentalsService {
 
     const invoiceNumber = `INV-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
 
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + 15); // Standard Net-15 payment terms
+
     const [newInvoice] = await tx
       .insert(invoices)
       .values({
@@ -257,6 +260,7 @@ export class RentalsService {
         fuelChargePaise,
         totalPaise,
         paymentStatus: 'UNPAID',
+        dueDate,
       })
       .returning();
 

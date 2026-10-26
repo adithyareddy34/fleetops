@@ -44,3 +44,28 @@ export const userProfileSchema = z.object({
   createdAt: z.string(),
 });
 export type UserProfile = z.infer<typeof userProfileSchema>;
+
+export const createStaffSchema = z.object({
+  firstName: z.string().min(1).max(50),
+  lastName: z.string().min(1).max(50),
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+  phone: z.string().optional(),
+  role: z.enum(['STAFF', 'ADMIN']).default('STAFF'),
+});
+export type CreateStaffInput = z.infer<typeof createStaffSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(100),
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+export const queryUsersSchema = z.object({
+  role: z.enum(USER_ROLES).optional(),
+  search: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type QueryUsersInput = z.infer<typeof queryUsersSchema>;
+

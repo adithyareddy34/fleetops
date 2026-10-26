@@ -55,7 +55,7 @@ export async function equipmentRoutes(app: FastifyInstance) {
 
   app.post(
     '/',
-    { preHandler: [authenticate, requireRole('ADMIN'), verifyCsrf] },
+    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const data = createEquipmentSchema.parse(request.body);
       const item = await equipmentService.createEquipment(request.organization.id, data);
@@ -65,7 +65,7 @@ export async function equipmentRoutes(app: FastifyInstance) {
 
   app.patch(
     '/:id',
-    { preHandler: [authenticate, requireRole('ADMIN'), verifyCsrf] },
+    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const paramsSchema = z.object({ id: z.string().uuid() });
       const { id } = paramsSchema.parse(request.params);

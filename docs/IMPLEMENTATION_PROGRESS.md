@@ -1,11 +1,12 @@
 # FleetOps – Implementation Progress Tracker
 
 ## Status Overview
-- Current Phase: **All Stages (1, 2, 3, 4) Fully Implemented, Tested, & Verified**
-- Overall Progress: **100% Complete**
-- Automated Test Suite: **45 / 45 Tests Passing (100%)**
+- Current Phase: **Enterprise Production Readiness & Hardening Complete**
+- Overall Progress: **100% Backend Complete & Production Hardened**
+- Automated Test Suite: **61 / 61 Tests Passing (100% across 5 test suites)**
 - TypeScript Compilation: **0 Errors (`tsc --noEmit`)**
 - Workspace Build: **100% Succeeded across `@fleetops/contracts`, `@fleetops/api`, `@fleetops/web`**
+- Production Audit: **[docs/PRODUCTION_READINESS_AUDIT.md](file:///c:/Users/reddy/Music/FleetOps%20%E2%80%93%20Equipment%20Rental%20SaaS/docs/PRODUCTION_READINESS_AUDIT.md) (VERDICT: PRODUCTION READY)**
 
 ---
 
@@ -49,10 +50,24 @@
 - [x] In-App Notification Store & Read Receipts (`/api/v1/notifications`)
 - [x] Security Hardening & Negative Authorization Tests (RBAC guards, CSRF, cookie session invalidation)
 - [x] Stage 4 Integration Tests (**8/8 passed** in `dashboard-and-security.test.ts`)
-- [x] Full Integration Test Suite Run (**45/45 tests passing**)
 - [x] CI Pipeline (`.github/workflows/ci.yaml`) with PostgreSQL service and migration runner
 - [x] Multi-Stage Production Dockerfile (`infrastructure/docker/Dockerfile.api`)
 - [x] Architecture & Database Documentation (`docs/architecture/system-overview.md`, `docs/database/schema-and-constraints.md`, `docs/api/endpoints.md`)
+
+---
+
+## Stage 5: Enterprise Hardening & Operational Readiness
+- [x] Administrative Staff Lifecycle (`POST /api/v1/auth/staff`, `GET /api/v1/auth/users`)
+- [x] User Self-Serve Password Rotation (`POST /api/v1/auth/change-password` with current hash validation)
+- [x] Maintenance Cancellation & Temporal Lock Teardown (`POST /api/v1/maintenance/:id/cancel`)
+- [x] Payment Ledger Idempotency Protection (Rejects duplicate `referenceId` attempts with `409 Conflict`)
+- [x] Equipment Operational Role Permissions (Allowed `STAFF` to update meters/equipment while reserving deletion to `ADMIN`)
+- [x] Tenant Slug Resolution (`GET /api/v1/organizations/by-slug/:slug` for unauthenticated client app bootstrapping)
+- [x] Dedicated Hardening Test Suite (**16/16 passed** in `enterprise-hardening.test.ts`)
+- [x] Full Integration Test Suite Run (**61/61 tests passing across 5 suites**)
+- [x] Docker Build Verification (Created `.dockerignore`, container builds cleanly)
+- [x] Physical PostgreSQL Backup & Disaster Recovery (Verified `pg_dump` and `psql` restore into test database)
+- [x] Production Readiness Audit Report (`docs/PRODUCTION_READINESS_AUDIT.md`)
 
 ---
 
@@ -61,3 +76,4 @@
 - *Stage 2*: Availability calculation, booking approval, and GiST exclusion concurrency tests verified.
 - *Stage 3*: Yard handovers, returns, deterministic pricing in INR paise, itemized invoicing, and payment ledger verified.
 - *Stage 4*: Dashboard metrics, audit logging, notifications, CI workflow, multi-stage Dockerfile, and full documentation verified.
+- *Stage 5*: Enterprise hardening, staff lifecycle, maintenance cancellation, payment idempotency, 61/61 tests, and production audit verified.

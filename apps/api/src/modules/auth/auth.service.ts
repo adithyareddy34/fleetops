@@ -205,6 +205,126 @@ export class AuthService {
     };
   }
 
+  async createStaff(orgId: string, data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    phone?: string;
+    role?: 'STAFF' | 'ADMIN';
+  }) {
+    const [existing] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.organizationId, orgId), eq(users.email, data.email.toLowerCase())));
+
+    if (existing) {
+      throw new ConflictError('A user with this email already exists in this organization.');
+    }
+
+    const passwordHash = await hashPassword(data.password);
+    const [newUser] = await db
+      .insert(users)
+      .values({
+        organizationId: orgId,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email.toLowerCase(),
+        phone: data.phone,
+        passwordHash,
+        role: data.role || 'STAFF',
+      })
+      .returning();
+
+    if (!newUser) {
+      throw new BadRequestError('Failed to create staff member.');
+    }
+
+    return {
+      id: newUser.id,
+      organizationId: newUser.organizationId,
+      firstName: newUser.firstName,
+      lastName: newUser.lastName,
+      email: newUser.email,
+      phone: newUser.phone,
+      role: newUser.role,
+      createdAt: newUser.createdAt.toISOString(),
+    };
+  }
+
+  async changePassword(
+    userId: string,
+    orgId: string,
+    data: { currentPassword: string; newPassword: string }
+  ) {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.organizationId, orgId)));
+
+    if (!user) {
+      throw new NotFoundError('User not found.');
+    }
+
+    const valid = await verifyPassword(data.currentPassword, user.passwordHash);
+    if (!valid) {
+      throw new BadRequestError('Current password does not match.');
+    }
+
+    const newHash = await hashPassword(data.newPassword);
+    await db
+      .update(users)
+      .set({
+        passwordHash: newHash,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+
+    return { message: 'Password changed successfully.' };
+  }
+
+  async listUsers(
+    orgId: string,
+    query: { role?: string; search?: string; page?: number; limit?: number }
+  ) {
+    const conditions = [eq(users.organizationId, orgId)];
+
+    if (query.role) {
+      conditions.push(eq(users.role, query.role as any));
+    }
+
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+    const offset = (page - 1) * limit;
+
+    const userRecords = await db
+      .select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+        phone: users.phone,
+        role: users.role,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(and(...conditions))
+      .limit(limit)
+      .offset(offset);
+
+    return {
+      items: userRecords.map((u) => ({
+        ...u,
+        createdAt: u.createdAt.toISOString(),
+      })),
+      pagination: {
+        page,
+        limit,
+        total: userRecords.length,
+      },
+    };
+  }
+
   private async createSession(userId: string, organizationId: string): Promise<SessionResult> {
     const sessionToken = generateSessionToken();
     const tokenHash = hashSessionToken(sessionToken);
