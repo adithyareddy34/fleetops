@@ -1,0 +1,20 @@
+{
+  "name": "fleetops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FleetOps – Production-Grade Equipment Rental Management SaaS",
+  "scripts": {
+    "build": "pnpm --filter \"@fleetops/*\" run build",
+    "dev:api": "pnpm --filter @fleetops/api dev",
+    "test": "pnpm --filter @fleetops/api test",
+    "test:concurrency": "pnpm --filter @fleetops/api test:concurrency",
+    "db:generate": "pnpm --filter @fleetops/api db:generate",
+    "db:migrate": "pnpm --filter @fleetops/api db:migrate",
+    "db:up": "docker compose -f infrastructure/compose.yaml up -d",
+    "db:down": "docker compose -f infrastructure/compose.yaml down"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  },
+  "packageManager": "pnpm@11.6.0"
+}

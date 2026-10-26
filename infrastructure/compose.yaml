@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fleetops-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: fleetops_user
+      POSTGRES_PASSWORD: fleetops_pass
+      POSTGRES_DB: fleetops_db
+    ports:
+      - "5439:5432"
+    volumes:
+      - fleetops_pg_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleetops_user -d fleetops_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  fleetops_pg_data:
