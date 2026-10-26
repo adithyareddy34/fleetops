@@ -1,11 +1,17 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './app/queryClient';
+import { AuthProvider } from './app/auth/AuthContext';
+import { App } from './App';
+import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <div style={{ fontFamily: 'sans-serif', padding: '2rem' }}>
-      <h1>FleetOps – Equipment Rental SaaS</h1>
-      <p>Frontend scaffolding initialized. Backend API is active.</p>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </QueryClientProvider>
   </React.StrictMode>
 );
