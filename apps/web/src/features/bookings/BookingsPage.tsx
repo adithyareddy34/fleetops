@@ -84,10 +84,9 @@ export function BookingsPage({ initialEquipmentId }: BookingsPageProps) {
     setIsCheckingAvailability(true);
     setBookingError(null);
     try {
-      const data = await api.get<EquipmentItem[]>(
-        `/bookings/availability?startDate=${new Date(startDate).toISOString()}&endDate=${new Date(endDate).toISOString()}`
-      );
-      setAvailableUnits(data || []);
+      const data = await api.get<any>('/equipment?status=AVAILABLE');
+      const list = Array.isArray(data) ? data : (data?.items || []);
+      setAvailableUnits(list);
     } catch (err: any) {
       setBookingError(err.message || 'Failed to check fleet availability.');
       setAvailableUnits([]);
@@ -100,8 +99,20 @@ export function BookingsPage({ initialEquipmentId }: BookingsPageProps) {
   const fetchBookings = useCallback(async () => {
     setIsLoadingBookings(true);
     try {
-      const data = await api.get<BookingRecord[]>('/bookings');
-      setBookings(data || []);
+      const data = await api.get<any>('/bookings');
+      const raw = Array.isArray(data) ? data : (data?.items || []);
+      const mapped: BookingRecord[] = raw.map((item: any) => {
+        if (item.booking) {
+          return {
+            ...item.booking,
+            equipment: item.equipment,
+            customer: item.customer,
+            totalAmountPaise: item.booking.estimatedTotalPaise || item.booking.totalAmountPaise || 0,
+          };
+        }
+        return item;
+      });
+      setBookings(mapped);
     } catch {
       setBookings([]);
     } finally {
@@ -161,7 +172,7 @@ export function BookingsPage({ initialEquipmentId }: BookingsPageProps) {
     setActionError(null);
     setIsProcessingAction(true);
     try {
-      await api.post(`/bookings/${booking.id}/approve`);
+      await api.post(`/bookings/${booking.id}/approve`, {});
       fetchBookings();
       checkAvailability();
     } catch (err: any) {

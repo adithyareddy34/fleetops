@@ -57,7 +57,22 @@ export async function equipmentRoutes(app: FastifyInstance) {
     '/',
     { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const data = createEquipmentSchema.parse(request.body);
+      const rawBody = (request.body as Record<string, unknown>) || {};
+      const manufacturer = (rawBody.manufacturer as string) || (rawBody.make as string) || 'Standard';
+      const assetTag = (rawBody.assetTag as string) || (rawBody.serialNumber as string) || `AST-${Date.now().toString().slice(-6)}`;
+      const dailyRatePaise = Number(rawBody.dailyRatePaise || 0);
+      const hourlyRatePaise = rawBody.hourlyRatePaise !== undefined ? Number(rawBody.hourlyRatePaise) : Math.round(dailyRatePaise / 8);
+
+      const normalized = {
+        ...rawBody,
+        manufacturer,
+        model: (rawBody.model as string) || 'Standard',
+        assetTag,
+        dailyRatePaise,
+        hourlyRatePaise,
+      };
+
+      const data = createEquipmentSchema.parse(normalized);
       const item = await equipmentService.createEquipment(request.organization.id, data);
       return reply.status(201).send({ success: true, data: item });
     }
@@ -69,7 +84,12 @@ export async function equipmentRoutes(app: FastifyInstance) {
     async (request: FastifyRequest, reply: FastifyReply) => {
       const paramsSchema = z.object({ id: z.string().uuid() });
       const { id } = paramsSchema.parse(request.params);
-      const data = updateEquipmentSchema.parse(request.body);
+      const rawBody = (request.body as Record<string, unknown>) || {};
+      const normalized: Record<string, unknown> = { ...rawBody };
+      if (rawBody.make && !rawBody.manufacturer) {
+        normalized.manufacturer = rawBody.make;
+      }
+      const data = updateEquipmentSchema.parse(normalized);
 
       const item = await equipmentService.updateEquipment(request.organization.id, id, data);
       return reply.send({ success: true, data: item });

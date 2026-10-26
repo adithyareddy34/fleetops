@@ -145,20 +145,7 @@ export class BillingService {
         throw new NotFoundError('Invoice not found.');
       }
 
-      if (invoice.paymentStatus === 'PAID') {
-        throw new BadRequestError('This invoice is already fully paid.');
-      }
-
-      const currentPaid = invoice.paidAmountPaise;
-      const newPaid = currentPaid + data.amountPaise;
-
-      if (newPaid > invoice.totalPaise) {
-        throw new BadRequestError(
-          `Overpayment rejected. Maximum remaining balance is ₹${(invoice.totalPaise - currentPaid) / 100}.`
-        );
-      }
-
-      // Check payment referenceId idempotency
+      // 1. Check payment referenceId idempotency first
       if (data.referenceId) {
         const [existingPayment] = await tx
           .select()
@@ -175,6 +162,20 @@ export class BillingService {
             `A payment with reference ID '${data.referenceId}' has already been processed for this organization.`
           );
         }
+      }
+
+      // 2. Validate invoice payment eligibility
+      if (invoice.paymentStatus === 'PAID') {
+        throw new BadRequestError('This invoice is already fully paid.');
+      }
+
+      const currentPaid = invoice.paidAmountPaise;
+      const newPaid = currentPaid + data.amountPaise;
+
+      if (newPaid > invoice.totalPaise) {
+        throw new BadRequestError(
+          `Overpayment rejected. Maximum remaining balance is ₹${(invoice.totalPaise - currentPaid) / 100}.`
+        );
       }
 
       // 1. Insert payment record

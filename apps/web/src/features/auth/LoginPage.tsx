@@ -12,9 +12,10 @@ interface LoginPageProps {
 
 export function LoginPage({ onNavigateToRegister, onSuccess }: LoginPageProps) {
   const { login } = useAuth();
-  const [organizationSlug, setOrganizationSlug] = useState('apex-rentals');
-  const [email, setEmail] = useState('admin@apexrentals.com');
-  const [password, setPassword] = useState('ApexAdminPass123!');
+  const isDemoEnabled = Boolean(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true');
+  const [organizationSlug, setOrganizationSlug] = useState(isDemoEnabled ? 'apex-rentals' : '');
+  const [email, setEmail] = useState(isDemoEnabled ? 'admin@apexrentals.com' : '');
+  const [password, setPassword] = useState(isDemoEnabled ? 'ApexAdminPass123!' : '');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -34,6 +35,7 @@ export function LoginPage({ onNavigateToRegister, onSuccess }: LoginPageProps) {
   };
 
   const fillQuickDemo = (role: 'admin' | 'customer') => {
+    if (!isDemoEnabled) return;
     if (role === 'admin') {
       setOrganizationSlug('apex-rentals');
       setEmail('admin@apexrentals.com');
@@ -100,28 +102,30 @@ export function LoginPage({ onNavigateToRegister, onSuccess }: LoginPageProps) {
         </Button>
       </form>
 
-      {/* Quick Demo Fill Buttons */}
-      <div className="pt-4 border-t border-slate-700/60 text-left">
-        <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
-          Quick Demo Credentials
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => fillQuickDemo('admin')}
-            className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-slate-700/60 text-amber-300 hover:bg-slate-700 border border-slate-600/50 transition-colors text-center"
-          >
-            Admin Demo
-          </button>
-          <button
-            type="button"
-            onClick={() => fillQuickDemo('customer')}
-            className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-slate-700/60 text-sky-300 hover:bg-slate-700 border border-slate-600/50 transition-colors text-center"
-          >
-            Customer Demo
-          </button>
+      {/* Quick Demo Fill Buttons (Dev / Demo environment only) */}
+      {isDemoEnabled && (
+        <div className="pt-4 border-t border-slate-700/60 text-left">
+          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            Quick Demo Credentials
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => fillQuickDemo('admin')}
+              className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-slate-700/60 text-amber-300 hover:bg-slate-700 border border-slate-600/50 transition-colors text-center"
+            >
+              Admin Demo
+            </button>
+            <button
+              type="button"
+              onClick={() => fillQuickDemo('customer')}
+              className="py-1.5 px-2.5 rounded-lg text-xs font-medium bg-slate-700/60 text-sky-300 hover:bg-slate-700 border border-slate-600/50 transition-colors text-center"
+            >
+              Customer Demo
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="pt-2 text-center">
         <button

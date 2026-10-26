@@ -12,11 +12,6 @@ interface NotificationItem {
   createdAt: string;
 }
 
-interface NotificationsResponse {
-  notifications: NotificationItem[];
-  unreadCount: number;
-}
-
 export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -26,9 +21,11 @@ export function NotificationCenter() {
 
   const fetchNotifications = async () => {
     try {
-      const data = await api.get<NotificationsResponse>('/notifications');
-      setNotifications(data.notifications || []);
-      setUnreadCount(data.unreadCount || 0);
+      const data = await api.get<any>('/notifications');
+      const list = Array.isArray(data) ? data : (data?.notifications || data?.items || []);
+      setNotifications(list);
+      const unread = list.filter((n: any) => !n.isRead).length;
+      setUnreadCount(typeof data?.unreadCount === 'number' ? data.unreadCount : unread);
     } catch {
       // Silently ignore if unauthenticated or network error
     }

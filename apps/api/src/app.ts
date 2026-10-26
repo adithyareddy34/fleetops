@@ -79,6 +79,7 @@ export function buildApp(): FastifyInstance {
       v1.register(rentalsRoutes, { prefix: '/rentals' });
       v1.register(maintenanceRoutes, { prefix: '/maintenance' });
       v1.register(billingRoutes, { prefix: '/invoices' });
+      v1.register(billingRoutes, { prefix: '/billing' });
       v1.register(dashboardRoutes, { prefix: '/dashboard' });
       v1.register(auditRoutes, { prefix: '/audit' });
       v1.register(notificationsRoutes, { prefix: '/notifications' });
