@@ -10,7 +10,6 @@ describe('Stage 2: Fastify AI Gateway Integration & RBAC Enforcement', () => {
   let customerCookie = '';
   let staffCookie = '';
   let orgId = '';
-  let csrfToken = 'test-csrf-token';
 
   beforeAll(async () => {
     app = buildApp();
@@ -96,7 +95,7 @@ describe('Stage 2: Fastify AI Gateway Integration & RBAC Enforcement', () => {
   it('allows authenticated customer to access AI query endpoint', async () => {
     // Mock the external microservice call inside aiService
     const originalQuery = aiService.query;
-    aiService.query = async (organizationId, userId, input) => {
+    aiService.query = async (organizationId, _userId, input) => {
       expect(organizationId).toBe(orgId);
       return {
         query: input.query,
@@ -139,7 +138,7 @@ describe('Stage 2: Fastify AI Gateway Integration & RBAC Enforcement', () => {
 
   it('allows ADMIN and STAFF to ingest text knowledge documents', async () => {
     const originalIngestText = aiService.ingestText;
-    aiService.ingestText = async (organizationId, userId, input) => {
+    aiService.ingestText = async (organizationId, _userId, input) => {
       expect(organizationId).toBe(orgId);
       return {
         document_id: '22222222-2222-2222-2222-222222222222',
@@ -205,7 +204,7 @@ describe('Stage 2: Fastify AI Gateway Integration & RBAC Enforcement', () => {
 
   it('allows ADMIN to delete knowledge documents', async () => {
     const originalDelete = aiService.deleteDocument;
-    aiService.deleteDocument = async (organizationId, userId, documentId) => {
+    aiService.deleteDocument = async (organizationId, _userId, documentId) => {
       expect(organizationId).toBe(orgId);
       expect(documentId).toBe('33333333-3333-3333-3333-333333333333');
       return { success: true, message: 'Document and vector chunks deleted' };
@@ -241,7 +240,7 @@ describe('Stage 2: Fastify AI Gateway Integration & RBAC Enforcement', () => {
 
   it('allows authenticated user to call operational AI agent endpoint /chat', async () => {
     const originalChat = aiService.chat;
-    aiService.chat = async (organizationId, userId, userRole, message) => {
+    aiService.chat = async (organizationId, _userId, userRole, _message) => {
       expect(organizationId).toBe(orgId);
       expect(userRole).toBe('CUSTOMER');
       return {

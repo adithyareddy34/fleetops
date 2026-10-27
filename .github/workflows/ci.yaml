@@ -44,6 +44,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Shared Contracts
+        run: pnpm --filter @fleetops/contracts build
+
       - name: Typecheck Workspace
         run: |
           pnpm --filter @fleetops/contracts typecheck
