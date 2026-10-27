@@ -119,7 +119,7 @@ class AgentToolExecutor:
             WHERE equipment_id = :id
               AND organization_id = :org_id
               AND status NOT IN ('CANCELLED', 'RETURNED')
-              AND rental_period && tstzrange(:start_date::timestamptz, :end_date::timestamptz, '[)')
+              AND rental_period && tstzrange(CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz), '[)')
         """
         conflicts_res = await db.execute(
             text(check_sql),
@@ -371,8 +371,8 @@ class AgentToolExecutor:
                 security_deposit_paise, created_at, updated_at
             ) VALUES (
                 :id, :org_id, :cust_id, :eq_id, :b_num,
-                'DRAFT', :start_date::timestamptz, :end_date::timestamptz,
-                tstzrange(:start_date::timestamptz, :end_date::timestamptz, '[)'),
+                'DRAFT', CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz),
+                tstzrange(CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz), '[)'),
                 :subtotal, :tax, :total, :deposit, NOW(), NOW()
             )
         """
