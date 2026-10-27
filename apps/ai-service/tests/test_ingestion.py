@@ -119,3 +119,53 @@ async def test_list_and_delete_documents(
         select(func.count(DocumentChunk.id)).where(DocumentChunk.organization_id == org_a_id)
     )
     assert remaining_chunks.scalar() == 0
+
+
+@pytest.mark.asyncio
+async def test_vector_space_tracking_and_regeneration(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    org_a_id: uuid.UUID,
+    auth_headers,
+):
+    """Test vector space identification and safe migration/regeneration of embeddings"""
+    headers = auth_headers(org_a_id)
+    payload = {
+        "title": "Safety Helmets and High-Vis Vest Standards",
+        "document_type": "SAFETY_TERMS",
+        "content": "All site personnel must wear ISI-certified hard hats and retroreflective safety jackets at all times.",
+    }
+    ingest_res = await client.post("/api/v1/ai/documents/text", json=payload, headers=headers)
+    assert ingest_res.status_code == 201
+    doc_id = ingest_res.json()["document_id"]
+
+    # Verify embedding_model was tracked on document and chunks
+    doc = await db_session.get(KnowledgeDocument, uuid.UUID(doc_id))
+    assert doc.embedding_model is not None
+    assert "768" in doc.embedding_model
+
+    chunks_res = await db_session.execute(
+        select(DocumentChunk).where(DocumentChunk.document_id == uuid.UUID(doc_id))
+    )
+    chunks = chunks_res.scalars().all()
+    assert len(chunks) >= 1
+    for chunk in chunks:
+        assert chunk.embedding_model == doc.embedding_model
+
+    # Simulate an outdated vector space ID
+    doc.embedding_model = "legacy-model-v0:768"
+    for chunk in chunks:
+        chunk.embedding_model = "legacy-model-v0:768"
+    await db_session.commit()
+
+    # Trigger regeneration endpoint
+    regen_res = await client.post(f"/api/v1/ai/documents/{doc_id}/regenerate", headers=headers)
+    assert regen_res.status_code == 200
+    regen_data = regen_res.json()
+    assert regen_data["success"] is True
+    assert regen_data["chunks_regenerated"] >= 1
+    assert "legacy" not in regen_data["vector_space"]
+
+    # Verify db reflects new vector space
+    await db_session.refresh(doc)
+    assert doc.embedding_model == regen_data["vector_space"]

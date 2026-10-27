@@ -2,7 +2,7 @@
 
 import math
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -320,7 +320,54 @@ class AgentToolExecutor:
         if not tenant.user_id:
             raise ToolExecutionError("Customer session context is required to create a booking request.")
 
-        # 2. Check price & availability
+        # 2. Parse dates to datetime objects for asyncpg binding
+        try:
+            dt_start = datetime.fromisoformat(args.start_date.replace("Z", "+00:00"))
+            dt_end = datetime.fromisoformat(args.end_date.replace("Z", "+00:00"))
+        except ValueError:
+            raise ToolExecutionError("Dates must be valid ISO-8601 strings (e.g. 2026-11-01T09:00:00Z)")
+
+        try:
+            eq_uuid = uuid.UUID(args.equipment_id)
+        except ValueError:
+            raise ToolExecutionError(f"Invalid equipment ID format: '{args.equipment_id}'")
+
+        # 3. Prevent duplicate submissions for identical tenant, customer, equipment, and interval
+        dup_check_sql = """
+            SELECT id, booking_number, status
+            FROM bookings
+            WHERE organization_id = :org_id
+              AND customer_id = :cust_id
+              AND equipment_id = :eq_id
+              AND status IN ('DRAFT', 'PENDING_APPROVAL', 'CONFIRMED')
+              AND start_date = :start_date
+              AND end_date = :end_date
+            LIMIT 1
+        """
+        dup_res = await db.execute(
+            text(dup_check_sql),
+            {
+                "org_id": tenant.organization_id,
+                "cust_id": tenant.user_id,
+                "eq_id": eq_uuid,
+                "start_date": dt_start,
+                "end_date": dt_end,
+            },
+        )
+        dup = dup_res.mappings().first()
+        if dup:
+            return {
+                "status": "ALREADY_EXISTS",
+                "booking_id": str(dup["id"]),
+                "booking_number": dup.get("booking_number") or str(dup["id"]),
+                "booking_status": dup["status"],
+                "message": (
+                    f"A booking request ({dup.get('booking_number') or str(dup['id'])}) "
+                    f"for this equipment and rental window already exists on your account."
+                ),
+            }
+
+        # 4. Check price & availability
         avail = await AgentToolExecutor.check_availability(
             db, tenant, CheckAvailabilityArgs(
                 equipment_id=args.equipment_id,
@@ -342,7 +389,7 @@ class AgentToolExecutor:
             )
         )
 
-        # 3. CONFIRMATION STEP: If not confirmed, return pending confirmation requirement
+        # 5. CONFIRMATION STEP: If not confirmed, return pending confirmation requirement
         if not args.confirmed:
             return {
                 "status": "CONFIRMATION_REQUIRED",
@@ -363,16 +410,9 @@ class AgentToolExecutor:
                 },
             }
 
-        # Parse dates to datetime objects for asyncpg binding
-        try:
-            dt_start = datetime.fromisoformat(args.start_date.replace("Z", "+00:00"))
-            dt_end = datetime.fromisoformat(args.end_date.replace("Z", "+00:00"))
-        except ValueError:
-            raise ToolExecutionError("Dates must be valid ISO-8601 strings (e.g. 2026-11-01T09:00:00Z)")
-
-        # 4. Confirmed: Insert DRAFT booking into database
+        # 6. Confirmed: Insert DRAFT booking into database
         b_id = uuid.uuid4()
-        b_number = f"BK-{int(datetime.utcnow().timestamp())}"
+        b_number = f"BK-{int(datetime.now(timezone.utc).timestamp())}"
         subtotal_paise = int(price["subtotal_inr"] * 100)
         tax_paise = int(price["gst_amount_inr"] * 100)
         total_paise = int(price["total_estimated_inr"] * 100)

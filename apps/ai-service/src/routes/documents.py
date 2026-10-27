@@ -94,3 +94,21 @@ async def delete_document(
     """Delete a document and all associated vector chunks for this organization"""
     await ingestion_service.delete_document(db=db, tenant=tenant, document_id=document_id)
     return {"success": True, "message": f"Document {document_id} and all vector chunks deleted"}
+
+
+@router.post("/{document_id}/regenerate", status_code=status.HTTP_200_OK)
+async def regenerate_document_embeddings(
+    document_id: uuid.UUID,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Regenerate vector embeddings for an existing document to migrate into the active vector space"""
+    count = await ingestion_service.regenerate_document_embeddings(
+        db=db, tenant=tenant, document_id=document_id
+    )
+    return {
+        "success": True,
+        "document_id": str(document_id),
+        "chunks_regenerated": count,
+        "vector_space": ingestion_service.embedding_provider.vector_space_id,
+    }

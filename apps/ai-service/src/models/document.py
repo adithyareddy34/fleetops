@@ -35,6 +35,7 @@ class KnowledgeDocument(Base):
     source_filename = Column(String(255), nullable=True)
     file_hash = Column(String(64), nullable=False, index=True)
     raw_content = Column(Text, nullable=False)
+    embedding_model = Column(String(100), nullable=False, default="mock:subword-768-v1")
     metadata_json = Column(JSON, nullable=True, default=dict)
 
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -77,6 +78,7 @@ class DocumentChunk(Base):
     content = Column(Text, nullable=False)
     token_count = Column(Integer, nullable=False, default=0)
     embedding = Column(Vector(settings.EMBEDDING_DIMENSION), nullable=False)
+    embedding_model = Column(String(100), nullable=False, default="mock:subword-768-v1")
     metadata_json = Column(JSON, nullable=True, default=dict)
 
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

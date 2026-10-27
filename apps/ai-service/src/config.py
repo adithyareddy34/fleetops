@@ -38,7 +38,7 @@ class Settings(BaseSettings):
 
     # Gemini Optional Configuration
     GEMINI_API_KEY: str = Field(default="", description="Developer-owned Gemini API key")
-    GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
+    GEMINI_EMBEDDING_MODEL: str = "text-embedding-005"
     GEMINI_LLM_MODEL: str = "gemini-1.5-flash"
 
     # RAG Tuning Parameters

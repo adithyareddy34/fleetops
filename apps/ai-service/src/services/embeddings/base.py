@@ -19,6 +19,17 @@ class BaseEmbeddingProvider(ABC):
         """Name of the provider for metrics and audit"""
         pass
 
+    @property
+    @abstractmethod
+    def model_name(self) -> str:
+        """Name/version of the embedding model (e.g., text-embedding-005, subword-768-v1)"""
+        pass
+
+    @property
+    def vector_space_id(self) -> str:
+        """Canonical vector space identifier (e.g. gemini:text-embedding-005:768)"""
+        return f"{self.provider_name}:{self.model_name}:{self.dimension}"
+
     @abstractmethod
     async def embed_query(self, text: str) -> List[float]:
         """Generate embedding vector for a search query"""

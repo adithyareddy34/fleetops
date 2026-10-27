@@ -58,6 +58,7 @@ class IngestionService:
             existing_doc.title = data.title
             existing_doc.document_type = data.document_type.value
             existing_doc.raw_content = data.content
+            existing_doc.embedding_model = self.embedding_provider.vector_space_id
             existing_doc.metadata_json = data.metadata or {}
             document = existing_doc
         else:
@@ -70,6 +71,7 @@ class IngestionService:
                 source_filename=None,
                 file_hash=file_hash,
                 raw_content=data.content,
+                embedding_model=self.embedding_provider.vector_space_id,
                 metadata_json=data.metadata or {},
             )
             db.add(document)
@@ -94,6 +96,7 @@ class IngestionService:
         # 3. Batch generate vector embeddings
         chunk_texts = [c.content for c in chunks]
         embeddings = await self.embedding_provider.embed_documents(chunk_texts)
+        active_space = self.embedding_provider.vector_space_id
 
         # 4. Create DocumentChunk records
         for c, emb in zip(chunks, embeddings):
@@ -105,6 +108,7 @@ class IngestionService:
                 content=c.content,
                 token_count=c.token_count,
                 embedding=emb,
+                embedding_model=active_space,
                 metadata_json={
                     "section_title": c.section_title,
                     "char_start": c.char_start,
@@ -165,6 +169,7 @@ class IngestionService:
             existing_doc.document_type = document_type
             existing_doc.source_filename = filename
             existing_doc.raw_content = extracted.full_text
+            existing_doc.embedding_model = self.embedding_provider.vector_space_id
             existing_doc.metadata_json = merged_metadata
             document = existing_doc
         else:
@@ -177,6 +182,7 @@ class IngestionService:
                 source_filename=filename,
                 file_hash=file_hash,
                 raw_content=extracted.full_text,
+                embedding_model=self.embedding_provider.vector_space_id,
                 metadata_json=merged_metadata,
             )
             db.add(document)
@@ -200,6 +206,7 @@ class IngestionService:
         # 3. Batch compute embeddings
         chunk_texts = [c.content for c in chunks]
         embeddings = await self.embedding_provider.embed_documents(chunk_texts)
+        active_space = self.embedding_provider.vector_space_id
 
         # 4. Insert chunks
         for c, emb in zip(chunks, embeddings):
@@ -211,6 +218,7 @@ class IngestionService:
                 content=c.content,
                 token_count=c.token_count,
                 embedding=emb,
+                embedding_model=active_space,
                 metadata_json={
                     "section_title": c.section_title,
                     "char_start": c.char_start,
@@ -288,6 +296,77 @@ class IngestionService:
         await db.delete(doc)
         await db.commit()
         return True
+
+    async def regenerate_document_embeddings(
+        self,
+        db: AsyncSession,
+        tenant: TenantContext,
+        document_id: uuid.UUID,
+    ) -> int:
+        """
+        Safely regenerates chunks and vector embeddings for an existing document,
+        migrating it into the active embedding provider's vector space.
+        """
+        doc_res = await db.execute(
+            select(KnowledgeDocument).where(
+                KnowledgeDocument.id == document_id,
+                KnowledgeDocument.organization_id == tenant.organization_id,
+            )
+        )
+        doc = doc_res.scalar_one_or_none()
+        if not doc:
+            raise DocumentNotFoundException(str(document_id))
+
+        # 1. Remove previous chunks
+        await db.execute(
+            delete(DocumentChunk).where(DocumentChunk.document_id == document_id)
+        )
+
+        # 2. Re-chunk raw content
+        chunks = self.chunker.chunk_text(doc.raw_content)
+        if not chunks:
+            from src.services.chunker import Chunk
+
+            chunks = [
+                Chunk(
+                    chunk_index=0,
+                    content=doc.raw_content.strip(),
+                    char_start=0,
+                    char_end=len(doc.raw_content),
+                    page_number=1,
+                    section_title=doc.title,
+                    token_count=max(1, len(doc.raw_content) // 4),
+                )
+            ]
+
+        # 3. Batch re-embed
+        chunk_texts = [c.content for c in chunks]
+        embeddings = await self.embedding_provider.embed_documents(chunk_texts)
+        active_space = self.embedding_provider.vector_space_id
+
+        # 4. Insert updated chunks
+        for c, emb in zip(chunks, embeddings):
+            chunk_rec = DocumentChunk(
+                id=uuid.uuid4(),
+                document_id=document_id,
+                organization_id=tenant.organization_id,
+                chunk_index=c.chunk_index,
+                content=c.content,
+                token_count=c.token_count,
+                embedding=emb,
+                embedding_model=active_space,
+                metadata_json={
+                    "section_title": c.section_title,
+                    "char_start": c.char_start,
+                    "char_end": c.char_end,
+                    "page_number": c.page_number,
+                },
+            )
+            db.add(chunk_rec)
+
+        doc.embedding_model = active_space
+        await db.commit()
+        return len(chunks)
 
 
 ingestion_service = IngestionService()

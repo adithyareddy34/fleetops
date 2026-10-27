@@ -92,6 +92,8 @@ OPERATIONAL_TABLES_DDL = [
     "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_id UUID",
     "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS total_amount_paise BIGINT DEFAULT 0",
     "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'PAID'",
+    "ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS embedding_model VARCHAR(100) DEFAULT 'mock:subword-768-v1'",
+    "ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_model VARCHAR(100) DEFAULT 'mock:subword-768-v1'",
 ]
 
 

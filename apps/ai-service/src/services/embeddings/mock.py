@@ -36,6 +36,10 @@ class MockEmbeddingProvider(BaseEmbeddingProvider):
     def provider_name(self) -> str:
         return "mock"
 
+    @property
+    def model_name(self) -> str:
+        return "subword-768-v1"
+
     def _generate_vector(self, text: str) -> List[float]:
         raw_tokens = re.findall(r"\b[a-zA-Z0-9_\-]+\b", text.lower())
         tokens = [t for t in raw_tokens if t not in STOP_WORDS and len(t) > 1]

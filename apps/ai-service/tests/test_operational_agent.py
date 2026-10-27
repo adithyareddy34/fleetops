@@ -6,7 +6,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.core.security import TenantContext
-from src.services.agent.executor import AgentToolExecutor
+from src.services.agent.executor import AgentToolExecutor, ToolExecutionError
 from src.services.agent.schemas import (
     CheckAvailabilityArgs,
     CreateBookingRequestArgs,
@@ -267,6 +267,46 @@ async def test_agent_tool_create_booking_confirmation_guard(
     assert confirmed_res["status"] == "REQUESTED"
     assert confirmed_res["booking_status"] == "DRAFT"
     assert confirmed_res["booking_number"].startswith("BK-")
+
+    # Step 3: Duplicate booking attempt -> must be rejected with ALREADY_EXISTS
+    duplicate_res = await AgentToolExecutor.create_booking_request(
+        db_session,
+        tenant,
+        CreateBookingRequestArgs(
+            equipment_id=eq_id,
+            start_date="2026-12-10T00:00:00Z",
+            end_date="2026-12-12T00:00:00Z",
+            confirmed=True,
+        ),
+    )
+    assert duplicate_res["status"] == "ALREADY_EXISTS"
+    assert "already exists" in duplicate_res["message"].lower()
+
+
+@pytest.mark.asyncio
+async def test_agent_tool_create_booking_cross_tenant_rejection(
+    db_session: AsyncSession,
+    org_a_id: uuid.UUID,
+    org_b_id: uuid.UUID,
+    seed_operational_fleet,
+):
+    """Ensure an agent cannot create a booking for equipment belonging to another organization"""
+    eq_id = str(seed_operational_fleet["equipment_id"])
+    tenant_org_b = TenantContext(organization_id=org_b_id, user_id=uuid.uuid4(), user_role="CUSTOMER")
+
+    # Equipment belongs to org_a, tenant is from org_b -> check_availability raises ToolExecutionError
+    with pytest.raises(ToolExecutionError) as exc_info:
+        await AgentToolExecutor.create_booking_request(
+            db_session,
+            tenant_org_b,
+            CreateBookingRequestArgs(
+                equipment_id=eq_id,
+                start_date="2026-12-20T00:00:00Z",
+                end_date="2026-12-22T00:00:00Z",
+                confirmed=True,
+            ),
+        )
+    assert "not found" in str(exc_info.value).lower()
 
 
 @pytest.mark.asyncio

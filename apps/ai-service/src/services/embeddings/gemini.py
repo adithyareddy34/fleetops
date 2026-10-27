@@ -26,6 +26,10 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
     def provider_name(self) -> str:
         return "gemini"
 
+    @property
+    def model_name(self) -> str:
+        return self.model
+
     async def _embed_single(self, text: str, title: str | None = None) -> List[float]:
         if not self.api_key:
             raise ProviderException(
@@ -33,10 +37,34 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
                 "GEMINI_API_KEY is not configured. Please supply an API key or use EMBEDDING_PROVIDER=mock",
             )
 
+        # 1. Attempt official google-genai SDK if available
+        try:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=self.api_key)
+            cfg = types.EmbedContentConfig(output_dimensionality=self._dim) if self._dim else None
+            resp = client.models.embed_content(
+                model=self.model,
+                contents=text,
+                config=cfg,
+            )
+            if hasattr(resp, "embeddings") and resp.embeddings:
+                vec = list(resp.embeddings[0].values)
+                return vec[: self._dim]
+            if hasattr(resp, "embedding") and resp.embedding:
+                vec = list(resp.embedding.values)
+                return vec[: self._dim]
+        except (ImportError, Exception):
+            # Fallback to direct Generative Language HTTP REST protocol
+            pass
+
+        # 2. Direct HTTP REST protocol fallback with explicit output dimensionality
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:embedContent?key={self.api_key}"
         payload = {
             "model": f"models/{self.model}",
             "content": {"parts": [{"text": text}]},
+            "outputDimensionality": self._dim,
         }
         if title:
             payload["title"] = title
@@ -46,7 +74,8 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
             if resp.status_code != 200:
                 raise ProviderException("Gemini", f"HTTP {resp.status_code}: {resp.text}")
             data = resp.json()
-            return data["embedding"]["values"]
+            vec = data["embedding"]["values"]
+            return vec[: self._dim]
 
     async def embed_query(self, text: str) -> List[float]:
         return await self._embed_single(text)
