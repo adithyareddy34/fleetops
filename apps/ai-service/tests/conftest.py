@@ -113,6 +113,27 @@ async def db_session() -> AsyncSession:
         await conn.run_sync(Base.metadata.create_all)
         for ddl in OPERATIONAL_TABLES_DDL:
             await conn.execute(text(ddl))
+        # Ensure test organizations exist to satisfy equipment and users foreign key constraints
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS organizations (
+                id UUID PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                slug VARCHAR(100) UNIQUE NOT NULL,
+                currency VARCHAR(10) DEFAULT 'INR' NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            );
+        """))
+        await conn.execute(text("""
+            INSERT INTO organizations (id, name, slug, currency)
+            VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Test Org A', 'test-org-a', 'INR')
+            ON CONFLICT (id) DO NOTHING;
+        """))
+        await conn.execute(text("""
+            INSERT INTO organizations (id, name, slug, currency)
+            VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Test Org B', 'test-org-b', 'INR')
+            ON CONFLICT (id) DO NOTHING;
+        """))
 
     async with async_session_factory() as session:
         try:

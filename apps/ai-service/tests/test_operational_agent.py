@@ -32,9 +32,23 @@ async def seed_operational_fleet(db_session: AsyncSession, org_a_id: uuid.UUID):
     cust_id = uuid.uuid4()
     booking_id = uuid.uuid4()
 
+    # 0. Ensure Organization A exists
+    await db_session.execute(
+        text("""
+            INSERT INTO organizations (id, name, slug, currency)
+            VALUES (:org_id, 'Test Org A', 'test-org-a', 'INR')
+            ON CONFLICT (id) DO NOTHING
+        """),
+        {"org_id": org_a_id},
+    )
+
     # 1. Category
     await db_session.execute(
-        text("INSERT INTO categories (id, organization_id, name, slug) VALUES (:id, :org_id, 'Earthmoving', 'earthmoving')"),
+        text("INSERT INTO categories (id, organization_id, name, slug) VALUES (:id, :org_id, 'Earthmoving', 'earthmoving') ON CONFLICT DO NOTHING"),
+        {"id": cat_id, "org_id": org_a_id},
+    )
+    await db_session.execute(
+        text("INSERT INTO equipment_categories (id, organization_id, name) VALUES (:id, :org_id, 'Earthmoving') ON CONFLICT DO NOTHING"),
         {"id": cat_id, "org_id": org_a_id},
     )
 
@@ -100,7 +114,7 @@ async def seed_operational_fleet(db_session: AsyncSession, org_a_id: uuid.UUID):
     # Teardown
     try:
         await db_session.rollback()
-        await db_session.execute(text("TRUNCATE TABLE invoices, bookings, equipment, categories, users CASCADE;"))
+        await db_session.execute(text("TRUNCATE TABLE invoices, bookings, equipment, categories, equipment_categories, users CASCADE;"))
         await db_session.commit()
     except Exception:
         await db_session.rollback()
