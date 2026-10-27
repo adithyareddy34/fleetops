@@ -367,11 +367,12 @@ class AgentToolExecutor:
         insert_sql = """
             INSERT INTO bookings (
                 id, organization_id, customer_id, equipment_id, booking_number,
-                status, rental_period, subtotal_paise, tax_paise, total_amount_paise,
+                status, start_date, end_date, rental_period, subtotal_paise, tax_paise, total_amount_paise,
                 security_deposit_paise, created_at, updated_at
             ) VALUES (
                 :id, :org_id, :cust_id, :eq_id, :b_num,
-                'DRAFT', tstzrange(:start_date::timestamptz, :end_date::timestamptz, '[)'),
+                'DRAFT', :start_date::timestamptz, :end_date::timestamptz,
+                tstzrange(:start_date::timestamptz, :end_date::timestamptz, '[)'),
                 :subtotal, :tax, :total, :deposit, NOW(), NOW()
             )
         """

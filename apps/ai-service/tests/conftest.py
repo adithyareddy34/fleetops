@@ -13,6 +13,7 @@ from src.main import app
 
 
 OPERATIONAL_TABLES_DDL = [
+    # 1. Base tables
     """CREATE TABLE IF NOT EXISTS categories (
         id UUID PRIMARY KEY,
         organization_id UUID NOT NULL,
@@ -26,6 +27,7 @@ OPERATIONAL_TABLES_DDL = [
         name VARCHAR(255) NOT NULL,
         asset_tag VARCHAR(100) NOT NULL,
         make VARCHAR(100),
+        manufacturer VARCHAR(100),
         model VARCHAR(100),
         status VARCHAR(50) NOT NULL DEFAULT 'AVAILABLE',
         daily_rate_paise BIGINT NOT NULL,
@@ -52,7 +54,7 @@ OPERATIONAL_TABLES_DDL = [
         equipment_id UUID REFERENCES equipment(id),
         booking_number VARCHAR(100) NOT NULL,
         status VARCHAR(50) NOT NULL,
-        rental_period TSTZRANGE NOT NULL,
+        rental_period TSTZRANGE,
         subtotal_paise BIGINT NOT NULL,
         tax_paise BIGINT NOT NULL,
         total_amount_paise BIGINT NOT NULL,
@@ -74,6 +76,22 @@ OPERATIONAL_TABLES_DDL = [
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
     )""",
+    # 2. Compatibility ALTERS for existing Drizzle migrations in test DB
+    "ALTER TABLE equipment ADD COLUMN IF NOT EXISTS make VARCHAR(100)",
+    "ALTER TABLE equipment ADD COLUMN IF NOT EXISTS manufacturer VARCHAR(100)",
+    "ALTER TABLE equipment ADD COLUMN IF NOT EXISTS security_deposit_paise BIGINT DEFAULT 5000000",
+    "ALTER TABLE equipment ALTER COLUMN manufacturer DROP NOT NULL",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_number VARCHAR(100)",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rental_period TSTZRANGE",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS subtotal_paise BIGINT DEFAULT 0",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS tax_paise BIGINT DEFAULT 0",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS total_amount_paise BIGINT DEFAULT 0",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS security_deposit_paise BIGINT DEFAULT 5000000",
+    "ALTER TABLE bookings ALTER COLUMN start_date DROP NOT NULL",
+    "ALTER TABLE bookings ALTER COLUMN end_date DROP NOT NULL",
+    "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS customer_id UUID",
+    "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS total_amount_paise BIGINT DEFAULT 0",
+    "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'PAID'",
 ]
 
 

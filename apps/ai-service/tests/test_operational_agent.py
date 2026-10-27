@@ -42,11 +42,11 @@ async def seed_operational_fleet(db_session: AsyncSession, org_a_id: uuid.UUID):
     await db_session.execute(
         text("""
             INSERT INTO equipment (
-                id, organization_id, category_id, name, asset_tag, make, model,
+                id, organization_id, category_id, name, asset_tag, make, manufacturer, model,
                 status, daily_rate_paise, hourly_rate_paise, security_deposit_paise,
                 created_at, updated_at
             ) VALUES (
-                :id, :org_id, :cat_id, 'CAT 320D Hydraulic Excavator', 'EQ-CAT-320', 'Caterpillar', '320D',
+                :id, :org_id, :cat_id, 'CAT 320D Hydraulic Excavator', 'EQ-CAT-320', 'Caterpillar', 'Caterpillar', '320D',
                 'AVAILABLE', 1500000, 200000, 5000000, NOW(), NOW()
             )
         """),
@@ -72,11 +72,12 @@ async def seed_operational_fleet(db_session: AsyncSession, org_a_id: uuid.UUID):
         text("""
             INSERT INTO bookings (
                 id, organization_id, customer_id, equipment_id, booking_number,
-                status, rental_period, subtotal_paise, tax_paise, total_amount_paise,
+                status, start_date, end_date, rental_period, subtotal_paise, tax_paise, total_amount_paise,
                 security_deposit_paise, created_at, updated_at
             ) VALUES (
                 :id, :org_id, :cust_id, :eq_id, 'BK-OPERATIONAL-01',
-                'CONFIRMED', tstzrange('2026-11-10 00:00:00+00', '2026-11-15 00:00:00+00', '[)'),
+                'CONFIRMED', '2026-11-10 00:00:00+00', '2026-11-15 00:00:00+00',
+                tstzrange('2026-11-10 00:00:00+00', '2026-11-15 00:00:00+00', '[)'),
                 7500000, 1350000, 8850000, 5000000, NOW(), NOW()
             )
         """),
