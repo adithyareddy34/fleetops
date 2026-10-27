@@ -12,6 +12,71 @@ from src.core.database import Base, get_db
 from src.main import app
 
 
+OPERATIONAL_TABLES_DDL = [
+    """CREATE TABLE IF NOT EXISTS categories (
+        id UUID PRIMARY KEY,
+        organization_id UUID NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        slug VARCHAR(255) NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS equipment (
+        id UUID PRIMARY KEY,
+        organization_id UUID NOT NULL,
+        category_id UUID REFERENCES categories(id),
+        name VARCHAR(255) NOT NULL,
+        asset_tag VARCHAR(100) NOT NULL,
+        make VARCHAR(100),
+        model VARCHAR(100),
+        status VARCHAR(50) NOT NULL DEFAULT 'AVAILABLE',
+        daily_rate_paise BIGINT NOT NULL,
+        hourly_rate_paise BIGINT NOT NULL,
+        security_deposit_paise BIGINT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )""",
+    """CREATE TABLE IF NOT EXISTS users (
+        id UUID PRIMARY KEY,
+        organization_id UUID NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        password_hash VARCHAR(255) NOT NULL,
+        first_name VARCHAR(100),
+        last_name VARCHAR(100),
+        role VARCHAR(50) NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )""",
+    """CREATE TABLE IF NOT EXISTS bookings (
+        id UUID PRIMARY KEY,
+        organization_id UUID NOT NULL,
+        customer_id UUID REFERENCES users(id),
+        equipment_id UUID REFERENCES equipment(id),
+        booking_number VARCHAR(100) NOT NULL,
+        status VARCHAR(50) NOT NULL,
+        rental_period TSTZRANGE NOT NULL,
+        subtotal_paise BIGINT NOT NULL,
+        tax_paise BIGINT NOT NULL,
+        total_amount_paise BIGINT NOT NULL,
+        security_deposit_paise BIGINT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )""",
+    """CREATE TABLE IF NOT EXISTS invoices (
+        id UUID PRIMARY KEY,
+        organization_id UUID NOT NULL,
+        booking_id UUID REFERENCES bookings(id),
+        customer_id UUID REFERENCES users(id),
+        invoice_number VARCHAR(100) NOT NULL,
+        status VARCHAR(50) NOT NULL,
+        subtotal_paise BIGINT NOT NULL,
+        tax_paise BIGINT NOT NULL,
+        total_amount_paise BIGINT NOT NULL,
+        due_date TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )""",
+]
+
+
 @pytest_asyncio.fixture
 async def db_session() -> AsyncSession:
     """Provides isolated transaction session for each test on the active event loop"""
@@ -28,12 +93,19 @@ async def db_session() -> AsyncSession:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         import src.models.document  # noqa: F401
         await conn.run_sync(Base.metadata.create_all)
+        for ddl in OPERATIONAL_TABLES_DDL:
+            await conn.execute(text(ddl))
 
     async with async_session_factory() as session:
-        yield session
-        # Clean up database after each test
-        await session.execute(text("TRUNCATE TABLE document_chunks, knowledge_documents CASCADE;"))
-        await session.commit()
+        try:
+            yield session
+        finally:
+            await session.rollback()
+            try:
+                await session.execute(text("TRUNCATE TABLE document_chunks, knowledge_documents CASCADE;"))
+                await session.commit()
+            except Exception:
+                await session.rollback()
 
     await engine.dispose()
 
