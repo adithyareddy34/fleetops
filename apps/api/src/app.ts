@@ -2,6 +2,7 @@ import Fastify, { FastifyInstance, FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
+import multipart from '@fastify/multipart';
 import { env } from './config/env';
 import { pool } from './db/client';
 import { AppError } from './common/errors';
@@ -29,6 +30,12 @@ export function buildApp(): FastifyInstance {
   app.register(rateLimit, {
     max: 1000,
     timeWindow: '1 minute',
+  });
+
+  app.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB max upload
+    },
   });
 
   // Health and Readiness Checks
@@ -71,6 +78,7 @@ export function buildApp(): FastifyInstance {
       const { dashboardRoutes } = await import('./modules/dashboard/dashboard.routes');
       const { auditRoutes } = await import('./modules/audit/audit.routes');
       const { notificationsRoutes } = await import('./modules/notifications/notifications.routes');
+      const { aiRoutes } = await import('./modules/ai/ai.routes');
 
       v1.register(authRoutes, { prefix: '/auth' });
       v1.register(organizationsRoutes, { prefix: '/organizations' });
@@ -83,6 +91,7 @@ export function buildApp(): FastifyInstance {
       v1.register(dashboardRoutes, { prefix: '/dashboard' });
       v1.register(auditRoutes, { prefix: '/audit' });
       v1.register(notificationsRoutes, { prefix: '/notifications' });
+      v1.register(aiRoutes, { prefix: '/ai' });
     },
     { prefix: '/api/v1' }
   );
