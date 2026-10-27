@@ -112,6 +112,13 @@ class AgentToolExecutor:
                 "reason": "Equipment is currently under scheduled maintenance.",
             }
 
+        # Parse dates to datetime objects for asyncpg binding
+        try:
+            dt_start = datetime.fromisoformat(args.start_date.replace("Z", "+00:00"))
+            dt_end = datetime.fromisoformat(args.end_date.replace("Z", "+00:00"))
+        except ValueError:
+            raise ToolExecutionError("Dates must be valid ISO-8601 strings (e.g. 2026-11-01T09:00:00Z)")
+
         # Check PostgreSQL exclusion range overlap with existing active bookings
         check_sql = """
             SELECT count(*) as conflicts
@@ -119,15 +126,15 @@ class AgentToolExecutor:
             WHERE equipment_id = :id
               AND organization_id = :org_id
               AND status NOT IN ('CANCELLED', 'RETURNED')
-              AND rental_period && tstzrange(CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz), '[)')
+              AND rental_period && tstzrange(:start_date, :end_date, '[)')
         """
         conflicts_res = await db.execute(
             text(check_sql),
             {
                 "id": eq_id,
                 "org_id": tenant.organization_id,
-                "start_date": args.start_date,
-                "end_date": args.end_date,
+                "start_date": dt_start,
+                "end_date": dt_end,
             },
         )
         conflicts = conflicts_res.scalar_one_or_none() or 0
@@ -356,6 +363,13 @@ class AgentToolExecutor:
                 },
             }
 
+        # Parse dates to datetime objects for asyncpg binding
+        try:
+            dt_start = datetime.fromisoformat(args.start_date.replace("Z", "+00:00"))
+            dt_end = datetime.fromisoformat(args.end_date.replace("Z", "+00:00"))
+        except ValueError:
+            raise ToolExecutionError("Dates must be valid ISO-8601 strings (e.g. 2026-11-01T09:00:00Z)")
+
         # 4. Confirmed: Insert DRAFT booking into database
         b_id = uuid.uuid4()
         b_number = f"BK-{int(datetime.utcnow().timestamp())}"
@@ -371,8 +385,8 @@ class AgentToolExecutor:
                 security_deposit_paise, created_at, updated_at
             ) VALUES (
                 :id, :org_id, :cust_id, :eq_id, :b_num,
-                'DRAFT', CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz),
-                tstzrange(CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz), '[)'),
+                'DRAFT', :start_date, :end_date,
+                tstzrange(:start_date, :end_date, '[)'),
                 :subtotal, :tax, :total, :deposit, NOW(), NOW()
             )
         """
@@ -384,8 +398,8 @@ class AgentToolExecutor:
                 "cust_id": tenant.user_id,
                 "eq_id": uuid.UUID(args.equipment_id),
                 "b_num": b_number,
-                "start_date": args.start_date,
-                "end_date": args.end_date,
+                "start_date": dt_start,
+                "end_date": dt_end,
                 "subtotal": subtotal_paise,
                 "tax": tax_paise,
                 "total": total_paise,
