@@ -1,0 +1,55 @@
+"""FleetOps AI Service - Configuration and Settings"""
+
+from typing import Literal
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Server settings
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+    ENVIRONMENT: str = "development"
+    LOG_LEVEL: str = "info"
+
+    # PostgreSQL Connection String (must use postgresql+asyncpg://)
+    DATABASE_URL: str = Field(
+        default="postgresql+asyncpg://fleetops_user:fleetops_pass@localhost:5439/fleetops_db"
+    )
+    TEST_DATABASE_URL: str = Field(
+        default="postgresql+asyncpg://fleetops_user:fleetops_pass@localhost:5439/fleetops_test_db"
+    )
+
+    # Inter-Service Authentication
+    INTERNAL_SERVICE_KEY: str = Field(
+        default="fleetops_ai_secret_internal_key_2026",
+        description="Shared secret key required on all incoming API requests from Fastify",
+    )
+
+    # Provider Options
+    EMBEDDING_PROVIDER: Literal["mock", "gemini"] = "mock"
+    LLM_PROVIDER: Literal["mock", "gemini"] = "mock"
+
+    # Gemini Optional Configuration
+    GEMINI_API_KEY: str = Field(default="", description="Developer-owned Gemini API key")
+    GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
+    GEMINI_LLM_MODEL: str = "gemini-1.5-flash"
+
+    # RAG Tuning Parameters
+    EMBEDDING_DIMENSION: int = 768
+    CHUNK_SIZE: int = 600
+    CHUNK_OVERLAP: int = 100
+    SIMILARITY_THRESHOLD: float = 0.20
+    TOP_K_CHUNKS: int = 4
+
+    # Tenant Rate Limiting
+    RATE_LIMIT_PER_MINUTE: int = 60
+
+
+settings = Settings()

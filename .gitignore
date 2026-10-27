@@ -6,3 +6,13 @@ dist
 coverage
 .turbo
 .drizzle
+
+# Python & AI Service
+.venv
+venv
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
