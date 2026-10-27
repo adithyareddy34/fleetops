@@ -12,6 +12,7 @@ import { MaintenancePage } from '@/features/maintenance/MaintenancePage';
 import { BillingPage } from '@/features/billing/BillingPage';
 import { StaffPage } from '@/features/staff/StaffPage';
 import { AuditPage } from '@/features/audit/AuditPage';
+import { KnowledgeBasePage } from '@/features/ai/KnowledgeBasePage';
 import { Truck, Loader2 } from 'lucide-react';
 
 export function App() {
@@ -68,7 +69,7 @@ export function App() {
       return;
     }
     // Staff & Admin only routes
-    if (['/rentals', '/maintenance'].includes(path) && role === 'CUSTOMER') {
+    if (['/rentals', '/maintenance', '/knowledge-base'].includes(path) && role === 'CUSTOMER') {
       setCurrentPath('/equipment');
       return;
     }
@@ -112,6 +113,13 @@ export function App() {
 
       case '/billing':
         return <BillingPage />;
+
+      case '/knowledge-base':
+        return role !== 'CUSTOMER' ? (
+          <KnowledgeBasePage />
+        ) : (
+          <EquipmentListPage onNavigateToBooking={handleBookEquipment} />
+        );
 
       case '/staff':
         return role === 'ADMIN' ? (
