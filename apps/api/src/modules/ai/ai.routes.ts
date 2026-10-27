@@ -140,4 +140,21 @@ export async function aiRoutes(app: FastifyInstance) {
       return reply.send(result);
     }
   );
+
+  // Regenerate Document Embeddings into Active Vector Space (ADMIN only)
+  app.post(
+    '/documents/:id/regenerate',
+    { preHandler: [authenticate, requireRole('ADMIN'), verifyCsrf] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const paramsSchema = z.object({ id: z.string().uuid() });
+      const { id } = paramsSchema.parse(request.params);
+
+      const result = await aiService.regenerateDocument(
+        request.organization.id,
+        request.user.id,
+        id
+      );
+      return reply.send(result);
+    }
+  );
 }

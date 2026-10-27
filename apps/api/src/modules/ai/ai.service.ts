@@ -328,6 +328,51 @@ export class AIService {
       );
     }
   }
+
+  async regenerateDocument(
+    organizationId: string,
+    userId: string,
+    documentId: string
+  ): Promise<any> {
+    const url = `${env.AI_SERVICE_URL}/api/v1/ai/documents/${documentId}/regenerate`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: this.getHeaders(organizationId),
+      });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new NotFoundError('Knowledge document not found or access denied');
+        }
+        const errorData = (await res.json().catch(() => ({}))) as any;
+        throw new AppError(
+          errorData?.error?.message || 'Failed to regenerate document embeddings',
+          res.status,
+          errorData?.error?.code || 'AI_SERVICE_ERROR'
+        );
+      }
+
+      const data = (await res.json()) as any;
+
+      await db.insert(auditLogs).values({
+        organizationId,
+        actorId: userId,
+        action: 'AI_DOCUMENT_REGENERATE',
+        targetEntity: 'KNOWLEDGE_DOCUMENT',
+        targetId: documentId,
+      });
+
+      return { success: true, ...data };
+    } catch (err: any) {
+      if (err instanceof AppError) throw err;
+      throw new AppError(
+        `Failed to reach AI service: ${err.message}`,
+        503,
+        'AI_SERVICE_UNAVAILABLE'
+      );
+    }
+  }
 }
 
 export const aiService = new AIService();

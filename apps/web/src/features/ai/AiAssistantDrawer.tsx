@@ -549,7 +549,7 @@ export function AiAssistantDrawer({ isOpen, onClose }: AiAssistantDrawerProps) {
                                   <button
                                     onClick={() =>
                                       handleSend(
-                                        `CONFIRM_BOOKING: equipment_id=${summary.equipment_id} start=${summary.start_date} end=${summary.end_date}`
+                                        `CONFIRM_BOOKING: equipment_id=${summary.equipment_id} start=${summary.start_date} end=${summary.end_date} token=${summary.confirmation_token}`
                                       )
                                     }
                                     className="flex-1 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-center transition-all shadow-xs"

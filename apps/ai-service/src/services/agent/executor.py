@@ -1,11 +1,15 @@
 """Secure Backend Tool Executor for Operational FleetOps Agent"""
 
+import hashlib
+import hmac
 import math
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.config import settings
 from src.core.errors import AppException
 from src.core.security import TenantContext
 from src.services.agent.schemas import (
@@ -311,6 +315,72 @@ class AgentToolExecutor:
         return {"count": len(invoices), "invoices": invoices}
 
     @staticmethod
+    def generate_confirmation_token(
+        org_id: uuid.UUID,
+        user_id: uuid.UUID,
+        equipment_id: uuid.UUID,
+        start_date: str,
+        end_date: str,
+        total_amount_inr: float,
+    ) -> str:
+        """
+        Generates a cryptographically signed HMAC-SHA256 confirmation token bound to
+        the exact customer, organization, equipment, dates, and calculated price.
+        Expires in 15 minutes.
+        """
+        issued_at = int(time.time())
+        data = f"{org_id}|{user_id}|{equipment_id}|{start_date}|{end_date}|{total_amount_inr:.2f}|{issued_at}"
+        sig = hmac.new(
+            settings.INTERNAL_SERVICE_KEY.encode("utf-8"),
+            data.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        return f"{data}|{sig}"
+
+    @staticmethod
+    def verify_confirmation_token(
+        token: str,
+        org_id: uuid.UUID,
+        user_id: uuid.UUID,
+        equipment_id: uuid.UUID,
+        start_date: str,
+        end_date: str,
+        total_amount_inr: float,
+        max_age_seconds: int = 900,
+    ) -> bool:
+        """
+        Validates that the token was signed by the server for this exact session,
+        equipment, rental window, and price, and is within max_age_seconds.
+        """
+        if not token or not isinstance(token, str):
+            return False
+        parts = token.split("|")
+        if len(parts) != 8:
+            return False
+        t_org, t_user, t_eq, t_start, t_end, t_amt, t_time_str, t_sig = parts
+        if t_org != str(org_id) or t_user != str(user_id) or t_eq != str(equipment_id):
+            return False
+        if t_start != start_date or t_end != end_date:
+            return False
+        try:
+            if abs(float(t_amt) - total_amount_inr) > 0.01:
+                return False
+            issued_at = int(t_time_str)
+            now = int(time.time())
+            if now - issued_at > max_age_seconds or issued_at > now + 60:
+                return False
+        except ValueError:
+            return False
+
+        expected_data = f"{t_org}|{t_user}|{t_eq}|{t_start}|{t_end}|{t_amt}|{t_time_str}"
+        expected_sig = hmac.new(
+            settings.INTERNAL_SERVICE_KEY.encode("utf-8"),
+            expected_data.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        return hmac.compare_digest(expected_sig, t_sig)
+
+    @staticmethod
     async def create_booking_request(
         db: AsyncSession,
         tenant: TenantContext,
@@ -389,10 +459,19 @@ class AgentToolExecutor:
             )
         )
 
-        # 5. CONFIRMATION STEP: If not confirmed, return pending confirmation requirement
+        # 5. CONFIRMATION STEP: If not confirmed, return pending confirmation requirement with cryptographically signed token
         if not args.confirmed:
+            token = AgentToolExecutor.generate_confirmation_token(
+                org_id=tenant.organization_id,
+                user_id=tenant.user_id,
+                equipment_id=eq_uuid,
+                start_date=args.start_date,
+                end_date=args.end_date,
+                total_amount_inr=price["total_estimated_inr"],
+            )
             return {
                 "status": "CONFIRMATION_REQUIRED",
+                "confirmation_token": token,
                 "message": (
                     f"Please confirm your reservation for {price['equipment_name']} "
                     f"from {args.start_date} to {args.end_date} for {price['rental_days']} days. "
@@ -407,10 +486,26 @@ class AgentToolExecutor:
                     "rental_days": price["rental_days"],
                     "total_amount_inr": price["total_estimated_inr"],
                     "deposit_inr": price["security_deposit_inr"],
+                    "confirmation_token": token,
                 },
             }
 
-        # 6. Confirmed: Insert DRAFT booking into database
+        # 6. Cryptographic validation of confirmation token
+        if not args.confirmation_token or not AgentToolExecutor.verify_confirmation_token(
+            token=args.confirmation_token,
+            org_id=tenant.organization_id,
+            user_id=tenant.user_id,
+            equipment_id=eq_uuid,
+            start_date=args.start_date,
+            end_date=args.end_date,
+            total_amount_inr=price["total_estimated_inr"],
+        ):
+            raise ToolExecutionError(
+                "Invalid, missing, or expired server confirmation token. "
+                "A booking request requires an authoritative server-issued confirmation token."
+            )
+
+        # 7. Confirmed & Authenticated: Insert DRAFT booking into database
         b_id = uuid.uuid4()
         b_number = f"BK-{int(datetime.now(timezone.utc).timestamp())}"
         subtotal_paise = int(price["subtotal_inr"] * 100)

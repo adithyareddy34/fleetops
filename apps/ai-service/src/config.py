@@ -36,9 +36,12 @@ class Settings(BaseSettings):
     EMBEDDING_PROVIDER: Literal["mock", "gemini"] = "mock"
     LLM_PROVIDER: Literal["mock", "gemini"] = "mock"
 
-    # Gemini Optional Configuration
+    # Gemini Configuration (Google AI Studio / Gemini Developer API or Vertex AI)
     GEMINI_API_KEY: str = Field(default="", description="Developer-owned Gemini API key")
-    GEMINI_EMBEDDING_MODEL: str = "text-embedding-005"
+    GEMINI_EMBEDDING_MODEL: str = Field(
+        default="gemini-embedding-001",
+        description="Gemini Developer API model (gemini-embedding-001) or Vertex AI (text-embedding-005)",
+    )
     GEMINI_LLM_MODEL: str = "gemini-1.5-flash"
 
     # RAG Tuning Parameters

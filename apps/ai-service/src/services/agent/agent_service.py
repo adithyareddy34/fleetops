@@ -186,10 +186,13 @@ class OperationalAgentService:
                 )
                 return AgentChatResponse(reply=reply, tool_calls=tool_calls, is_grounded=True)
 
-        # 6. Intent: Create Booking Request (with Confirmation Guard)
-        # Examples: "CONFIRM_BOOKING: equipment_id=... start=... end=...", "Book excavator from 2026-12-01 to 2026-12-05"
+        # 6. Intent: Create Booking Request (with Cryptographic Confirmation Guard)
+        # Examples: "CONFIRM_BOOKING: equipment_id=... start=... end=... token=...", "Book excavator from 2026-12-01 to 2026-12-05"
         if "confirm_booking" in msg_lower or ("book" in msg_lower and any(w in msg_lower for w in ["reserve", "rent", "from"])):
-            is_confirmed = "confirm_booking" in msg_lower or "yes" in msg_lower or "confirmed" in msg_lower
+            token_match = re.search(r"token=([^\s]+)", msg)
+            confirmation_token = token_match.group(1) if token_match else None
+            # Only authorize actual booking execution if server-issued confirmation token is presented
+            is_confirmed = bool(confirmation_token and "confirm_booking" in msg_lower)
             uuid_match = re.search(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", msg_lower)
             target_eq_id = None
             if uuid_match:
@@ -213,11 +216,18 @@ class OperationalAgentService:
                     start_date=start_date,
                     end_date=end_date,
                     confirmed=is_confirmed,
+                    confirmation_token=confirmation_token,
                 )
-                res = await AgentToolExecutor.create_booking_request(db, tenant, args)
-                tool_calls.append(AgentToolCall(tool_name="create_booking_request", arguments=args.model_dump(), result=res))
-
-                return AgentChatResponse(reply=res["message"], tool_calls=tool_calls, is_grounded=True)
+                try:
+                    res = await AgentToolExecutor.create_booking_request(db, tenant, args)
+                    tool_calls.append(AgentToolCall(tool_name="create_booking_request", arguments=args.model_dump(), result=res))
+                    return AgentChatResponse(reply=res["message"], tool_calls=tool_calls, is_grounded=True)
+                except Exception as ex:
+                    return AgentChatResponse(
+                        reply=f"Could not complete booking request: {str(ex)}",
+                        tool_calls=[],
+                        is_grounded=True,
+                    )
 
         # 7. Fallback to Grounded RAG Knowledge Retrieval
         # Examples: "What is your late fee policy?", "How is fuel deficit calculated?", "Operating rules"

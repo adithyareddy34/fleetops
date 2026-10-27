@@ -38,6 +38,10 @@ class CreateBookingRequestArgs(BaseModel):
         False,
         description="Explicit user confirmation flag. Must be True to submit the actual booking request.",
     )
+    confirmation_token: Optional[str] = Field(
+        None,
+        description="Cryptographically signed server confirmation token bound to this exact quote.",
+    )
 
 
 class AgentToolCall(BaseModel):

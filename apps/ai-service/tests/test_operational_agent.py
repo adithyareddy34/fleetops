@@ -239,7 +239,7 @@ async def test_agent_tool_create_booking_confirmation_guard(
     tenant = TenantContext(organization_id=org_a_id, user_id=cust_id, user_role="CUSTOMER")
     eq_id = str(seed_operational_fleet["equipment_id"])
 
-    # Step 1: Unconfirmed request -> must require confirmation and NOT insert
+    # Step 1: Unconfirmed request -> must require confirmation, provide signed token, and NOT insert
     unconfirmed_res = await AgentToolExecutor.create_booking_request(
         db_session,
         tenant,
@@ -252,8 +252,39 @@ async def test_agent_tool_create_booking_confirmation_guard(
     )
     assert unconfirmed_res["status"] == "CONFIRMATION_REQUIRED"
     assert "summary" in unconfirmed_res
+    assert "confirmation_token" in unconfirmed_res
+    valid_token = unconfirmed_res["confirmation_token"]
 
-    # Step 2: Confirmed request -> creates DRAFT booking
+    # Step 2: Reject execution if confirmed=True but confirmation_token is missing or forged
+    with pytest.raises(ToolExecutionError) as exc_missing:
+        await AgentToolExecutor.create_booking_request(
+            db_session,
+            tenant,
+            CreateBookingRequestArgs(
+                equipment_id=eq_id,
+                start_date="2026-12-10T00:00:00Z",
+                end_date="2026-12-12T00:00:00Z",
+                confirmed=True,
+                confirmation_token=None,
+            ),
+        )
+    assert "confirmation token" in str(exc_missing.value).lower()
+
+    with pytest.raises(ToolExecutionError) as exc_forged:
+        await AgentToolExecutor.create_booking_request(
+            db_session,
+            tenant,
+            CreateBookingRequestArgs(
+                equipment_id=eq_id,
+                start_date="2026-12-10T00:00:00Z",
+                end_date="2026-12-12T00:00:00Z",
+                confirmed=True,
+                confirmation_token="forged-token-signature",
+            ),
+        )
+    assert "confirmation token" in str(exc_forged.value).lower()
+
+    # Step 3: Authenticated execution with server-signed token -> creates DRAFT booking
     confirmed_res = await AgentToolExecutor.create_booking_request(
         db_session,
         tenant,
@@ -262,13 +293,14 @@ async def test_agent_tool_create_booking_confirmation_guard(
             start_date="2026-12-10T00:00:00Z",
             end_date="2026-12-12T00:00:00Z",
             confirmed=True,
+            confirmation_token=valid_token,
         ),
     )
     assert confirmed_res["status"] == "REQUESTED"
     assert confirmed_res["booking_status"] == "DRAFT"
     assert confirmed_res["booking_number"].startswith("BK-")
 
-    # Step 3: Duplicate booking attempt -> must be rejected with ALREADY_EXISTS
+    # Step 4: Duplicate booking attempt -> must be rejected with ALREADY_EXISTS
     duplicate_res = await AgentToolExecutor.create_booking_request(
         db_session,
         tenant,
@@ -277,6 +309,7 @@ async def test_agent_tool_create_booking_confirmation_guard(
             start_date="2026-12-10T00:00:00Z",
             end_date="2026-12-12T00:00:00Z",
             confirmed=True,
+            confirmation_token=valid_token,
         ),
     )
     assert duplicate_res["status"] == "ALREADY_EXISTS"

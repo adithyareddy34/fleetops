@@ -6,8 +6,10 @@ WORKDIR /app
 # Enable pnpm
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Copy root workspace configurations
+# Copy root workspace configurations and contracts
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/contracts/ ./packages/contracts/
 COPY apps/api/package.json ./apps/api/
 
 # Install dependencies
@@ -15,6 +17,7 @@ RUN pnpm install --frozen-lockfile --filter @fleetops/api...
 
 # Copy source code and build
 COPY apps/api/ ./apps/api/
+RUN pnpm --filter @fleetops/contracts build
 RUN pnpm --filter @fleetops/api build
 
 # Production runner stage
@@ -31,8 +34,10 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 # Install curl for health check
 RUN apk add --no-cache curl
 
-# Copy root files
+# Copy workspace root files and contracts
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/contracts/dist ./packages/contracts/dist
 COPY apps/api/package.json ./apps/api/
 
 # Install production dependencies only
@@ -54,4 +59,4 @@ EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:4000/api/v1/health || exit 1
 
-CMD ["node", "apps/api/dist/index.js"]
+CMD ["node", "apps/api/dist/server.js"]
