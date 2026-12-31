@@ -10,6 +10,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     # Server settings
@@ -28,7 +29,6 @@ class Settings(BaseSettings):
 
     # Inter-Service Authentication
     INTERNAL_SERVICE_KEY: str = Field(
-        default="fleetops_ai_secret_internal_key_2026",
         description="Shared secret key required on all incoming API requests from Fastify",
     )
 
@@ -53,6 +53,13 @@ class Settings(BaseSettings):
 
     # Tenant Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 60
+
+    @field_validator("INTERNAL_SERVICE_KEY")
+    @classmethod
+    def require_internal_service_key(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Set INTERNAL_SERVICE_KEY to a non-empty value")
+        return value
 
     @field_validator("GEMINI_API_KEY")
     @classmethod

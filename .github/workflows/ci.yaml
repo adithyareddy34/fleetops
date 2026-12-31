@@ -56,6 +56,19 @@ jobs:
       - name: Run Build
         run: pnpm build
 
+      - name: Generate a temporary service key
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          key="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$key"
+          {
+            printf 'AI_INTERNAL_SERVICE_KEY=%s\n' "$key"
+            printf 'INTERNAL_SERVICE_KEY=%s\n' "$key"
+          } >> "$GITHUB_ENV"
+          unset key
+
       - name: Run Database Migrations
         env:
           DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fleetops_test_db
@@ -86,7 +99,6 @@ jobs:
       - name: Run AI Service Tests
         env:
           TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@localhost:5432/fleetops_test_db
-          INTERNAL_SERVICE_KEY: fleetops_ai_secret_internal_key_2026
         run: |
           cd apps/ai-service
           pytest -v
