@@ -69,7 +69,7 @@ FleetOps is deployed as a secure, containerized multi-tier microservice architec
    - Base Builder: `node:22-alpine` (LTS)
    - Runtime: `node:22-alpine`
    - Unprivileged User: `fleetops` (UID 10001)
-   - Healthcheck: `curl -f http://localhost:4000/api/v1/health || exit 1` (interval 15s, timeout 5s, retries 3)
+   - Healthcheck: `curl -f http://localhost:4000/health || exit 1` (interval 15s, timeout 5s, retries 3)
    - Entry Point: `apps/api/dist/server.js`
 3. **AI Microservice (`apps/ai-service`)**:
    - Base Runtime: `python:3.12-slim`
@@ -99,12 +99,8 @@ All production credentials must be injected via external environment variables o
 
 ---
 
-## 5. Continuous Deployment & Release Pipeline (CI/CD)
+## 5. Continuous integration
 
-The GitHub Actions release workflow (`.github/workflows/ci.yml`) runs on all pushes and PRs to `main`:
-1. **Lint & Contract Verification**: `pnpm --filter @fleetops/contracts build`
-2. **Backend Automated Vitest**: 84 tests executed against real PostgreSQL container with `btree_gist` and `pgvector`
-3. **Frontend Automated Vitest**: 19 tests executed with React Testing Library and JSDOM
-4. **AI Microservice Automated Pytest**: 27 tests executed with async SQLAlchemy and mock embedding providers
-5. **Production Docker Builds**: Multi-stage image build verification for API, Web, and AI Service
-6. **Deployment Trigger**: Tagged releases (`v*.*.*`) trigger automated container registry push and staging rolling update.
+The [FleetOps CI workflow](../.github/workflows/ci.yaml) builds the workspace, checks TypeScript and runs the API, frontend and AI test suites. A separate job starts the production Compose stack with disposable credentials and mock AI providers. It checks PostgreSQL, migrations, API readiness, AI readiness and the compiled web application.
+
+Deployment is a separate step. See the [operations runbook](PRODUCTION_OPERATIONS_RUNBOOK.md).
