@@ -51,6 +51,8 @@ async def init_db(database_url: str | None = None) -> None:
         target_engine = create_async_engine(database_url, echo=False)
 
     async with target_engine.begin() as conn:
+        # Serialize schema setup across workers on a fresh database.
+        await conn.execute(text("SELECT pg_advisory_xact_lock(hashtext('fleetops.ai.schema'))"))
         # Enable vector extension
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         # Ensure models are loaded into Base.metadata
