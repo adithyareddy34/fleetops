@@ -36,23 +36,46 @@ function clearSessionCookies(reply: FastifyReply) {
 
 export async function authRoutes(app: FastifyInstance) {
   // Register Organization + Initial Admin
-  app.post(
-    '/register-organization',
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const data = registerOrganizationSchema.parse(request.body);
-      const session = await authService.registerOrganization(data);
-
-      setSessionCookies(reply, session);
-
-      return reply.status(201).send({
-        success: true,
-        data: {
-          user: session.user,
-          csrfToken: session.csrfToken,
-        },
+  const handleRegisterOrg = async (request: FastifyRequest, reply: FastifyReply) => {
+    const rawBody = (request.body as Record<string, unknown>) || {};
+    let parsedData;
+    if ('organizationSlug' in rawBody) {
+      parsedData = registerOrganizationSchema.parse(rawBody);
+    } else {
+      // Map simplified frontend registration input
+      const nameParts = ((rawBody.name as string) || '').trim().split(/\s+/);
+      const firstName = nameParts[0] || 'Admin';
+      const lastName = nameParts.slice(1).join(' ') || 'User';
+      parsedData = registerOrganizationSchema.parse({
+        organizationName: rawBody.organizationName,
+        organizationSlug: rawBody.slug,
+        currency: 'INR',
+        adminFirstName: firstName,
+        adminLastName: lastName,
+        adminEmail: rawBody.email,
+        adminPassword: rawBody.password,
       });
     }
-  );
+
+    const session = await authService.registerOrganization(parsedData);
+    setSessionCookies(reply, session);
+
+    return reply.status(201).send({
+      success: true,
+      data: {
+        user: session.user,
+        organization: {
+          id: session.user.organizationId,
+          name: session.user.organizationName,
+          slug: session.user.organizationSlug,
+        },
+        csrfToken: session.csrfToken,
+      },
+    });
+  };
+
+  app.post('/register-organization', handleRegisterOrg);
+  app.post('/register', handleRegisterOrg);
 
   // Register Customer within Organization
   app.post(
@@ -92,7 +115,11 @@ export async function authRoutes(app: FastifyInstance) {
       reply: FastifyReply
     ) => {
       const data = loginSchema.parse(request.body);
-      const orgSlug = request.query.orgSlug;
+      const bodyObj = (request.body as Record<string, unknown>) || {};
+      const orgSlug =
+        request.query.orgSlug ||
+        (typeof bodyObj.organizationSlug === 'string' ? bodyObj.organizationSlug : undefined) ||
+        (typeof bodyObj.orgSlug === 'string' ? bodyObj.orgSlug : undefined);
 
       const session = await authService.login(data, orgSlug);
       setSessionCookies(reply, session);
@@ -101,6 +128,11 @@ export async function authRoutes(app: FastifyInstance) {
         success: true,
         data: {
           user: session.user,
+          organization: {
+            id: session.user.organizationId,
+            name: session.user.organizationName,
+            slug: session.user.organizationSlug,
+          },
           csrfToken: session.csrfToken,
         },
       });
@@ -149,7 +181,17 @@ export async function authRoutes(app: FastifyInstance) {
     '/staff',
     { preHandler: [authenticate, requireRole('ADMIN'), verifyCsrf] },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const data = createStaffSchema.parse(request.body);
+      const rawBody = (request.body as Record<string, unknown>) || {};
+      let input = rawBody;
+      if (!rawBody.firstName && typeof rawBody.name === 'string') {
+        const parts = rawBody.name.trim().split(/\s+/);
+        input = {
+          ...rawBody,
+          firstName: parts[0] || 'Staff',
+          lastName: parts.slice(1).join(' ') || 'Member',
+        };
+      }
+      const data = createStaffSchema.parse(input);
       const staffMember = await authService.createStaff(request.organization.id, data);
       return reply.status(201).send({
         success: true,

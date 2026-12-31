@@ -56,17 +56,41 @@ export function BillingPage() {
   // Record Payment Modal
   const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRecord | null>(null);
   const [paymentAmountRupees, setPaymentAmountRupees] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'UPI' | 'CREDIT_CARD' | 'CHEQUE' | 'CASH'>('BANK_TRANSFER');
+  const [paymentMethod, setPaymentMethod] = useState<'BANK_TRANSFER' | 'UPI' | 'CARD' | 'CHEQUE' | 'CASH'>('BANK_TRANSFER');
   const [referenceId, setReferenceId] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('Full settlement of balance');
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
+  const normalizeInvoice = (raw: any): InvoiceRecord => {
+    const inv = raw.invoice || raw;
+    const totalAmountPaise = inv.totalPaise ?? inv.totalAmountPaise ?? 0;
+    const paidAmountPaise = inv.paidAmountPaise ?? inv.amountPaidPaise ?? 0;
+    const balancePaise = Math.max(0, totalAmountPaise - paidAmountPaise);
+
+    return {
+      ...inv,
+      id: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      totalAmountPaise,
+      subtotalPaise: inv.subtotalPaise ?? 0,
+      taxAmountPaise: inv.taxPaise ?? inv.taxAmountPaise ?? 0,
+      amountPaidPaise: paidAmountPaise,
+      balancePaise,
+      dueDate: inv.dueDate,
+      status: inv.paymentStatus ?? inv.status ?? 'UNPAID',
+      createdAt: inv.createdAt,
+      customer: raw.customer || (raw.booking ? { name: `Booking #${raw.booking.id.slice(0, 8)}`, email: '' } : undefined),
+      items: inv.items,
+    };
+  };
+
   const fetchInvoices = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.get<InvoiceRecord[]>('/billing/invoices');
-      setInvoices(data || []);
+      const data = await api.get<any>('/billing/invoices');
+      const rawList = Array.isArray(data) ? data : (data?.items || []);
+      setInvoices(rawList.map(normalizeInvoice));
     } catch (err: any) {
       setError(err.message || 'Failed to load invoices.');
       setInvoices([]);
@@ -82,8 +106,8 @@ export function BillingPage() {
   const viewInvoiceDetails = async (invoice: InvoiceRecord) => {
     setSelectedInvoice(invoice);
     try {
-      const detailed = await api.get<InvoiceRecord>(`/billing/invoices/${invoice.id}`);
-      setSelectedInvoice(detailed);
+      const detailed = await api.get<any>(`/billing/invoices/${invoice.id}`);
+      setSelectedInvoice(normalizeInvoice(detailed));
     } catch {
       // Keep basic info
     }
@@ -139,7 +163,7 @@ export function BillingPage() {
   const paymentMethodOptions = [
     { label: 'Bank Wire / RTGS / NEFT', value: 'BANK_TRANSFER' },
     { label: 'UPI / Immediate Payment', value: 'UPI' },
-    { label: 'Corporate Credit Card', value: 'CREDIT_CARD' },
+    { label: 'Corporate Card / Credit Card', value: 'CARD' },
     { label: 'Bank Cheque', value: 'CHEQUE' },
     { label: 'Cash (Yard Settlement)', value: 'CASH' },
   ];

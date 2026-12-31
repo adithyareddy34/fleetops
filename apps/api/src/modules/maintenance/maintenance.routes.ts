@@ -14,7 +14,14 @@ export async function maintenanceRoutes(app: FastifyInstance) {
     '/',
     { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const data = scheduleMaintenanceSchema.parse(request.body);
+      const rawBody = (request.body as Record<string, unknown>) || {};
+      const payload = {
+        ...rawBody,
+        startDate: rawBody.startDate || rawBody.scheduledStartDate,
+        endDate: rawBody.endDate || rawBody.scheduledEndDate,
+        description: rawBody.description || rawBody.title || 'Preventative Maintenance',
+      };
+      const data = scheduleMaintenanceSchema.parse(payload);
       const record = await maintenanceService.scheduleMaintenance(
         request.organization.id,
         data
@@ -23,23 +30,27 @@ export async function maintenanceRoutes(app: FastifyInstance) {
     }
   );
 
-  // Complete Maintenance Ticket
-  app.patch(
-    '/:id/complete',
-    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const paramsSchema = z.object({ id: z.string().uuid() });
-      const { id } = paramsSchema.parse(request.params);
-      const data = completeMaintenanceSchema.parse(request.body);
+  // Complete Maintenance Ticket Handler (supports both PATCH and POST)
+  const handleCompleteMaintenance = async (request: FastifyRequest, reply: FastifyReply) => {
+    const paramsSchema = z.object({ id: z.string().uuid() });
+    const { id } = paramsSchema.parse(request.params);
+    const rawBody = (request.body as Record<string, unknown>) || {};
+    const payload = {
+      ...rawBody,
+      notes: rawBody.notes || rawBody.resolutionNotes,
+    };
+    const data = completeMaintenanceSchema.parse(payload);
 
-      const record = await maintenanceService.completeMaintenance(
-        request.organization.id,
-        id,
-        data
-      );
-      return reply.send({ success: true, data: record });
-    }
-  );
+    const record = await maintenanceService.completeMaintenance(
+      request.organization.id,
+      id,
+      data
+    );
+    return reply.send({ success: true, data: record });
+  };
+
+  app.patch('/:id/complete', { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] }, handleCompleteMaintenance);
+  app.post('/:id/complete', { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] }, handleCompleteMaintenance);
 
   // Cancel Maintenance Ticket & Release Lock
   app.post(

@@ -2,7 +2,18 @@ node_modules
 dist
 .env
 .env.local
+.env.production
 *.log
 coverage
 .turbo
 .drizzle
+
+# Python & AI Service
+.venv
+venv
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+

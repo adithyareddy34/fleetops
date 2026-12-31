@@ -68,7 +68,7 @@ async function request<T>(
   
   const headers = new Headers(options.headers || {});
   
-  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+  if (options.body !== undefined && !headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -108,8 +108,23 @@ async function request<T>(
   }
 
   // Check if response contains a new CSRF token and cache it
-  if (data && typeof data === 'object' && 'csrfToken' in data && typeof data.csrfToken === 'string') {
-    setCsrfToken(data.csrfToken);
+  if (data && typeof data === 'object') {
+    if ('csrfToken' in data && typeof data.csrfToken === 'string') {
+      setCsrfToken(data.csrfToken);
+    } else if (
+      'data' in data &&
+      data.data &&
+      typeof data.data === 'object' &&
+      'csrfToken' in data.data &&
+      typeof data.data.csrfToken === 'string'
+    ) {
+      setCsrfToken(data.data.csrfToken);
+    }
+  }
+
+  // Unwrap Fastify envelope { success: true, data: T }
+  if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
+    return data.data as T;
   }
 
   return data as T;

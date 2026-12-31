@@ -5,56 +5,61 @@ import { recordPaymentSchema, queryInvoicesSchema } from '@fleetops/contracts';
 import { z } from 'zod';
 
 export async function billingRoutes(app: FastifyInstance) {
-  // List Invoices
-  app.get(
-    '/',
-    { preHandler: [authenticate] },
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const query = queryInvoicesSchema.parse(request.query);
-      const result = await billingService.listInvoices(
-        request.organization.id,
-        request.user.role,
-        request.user.id,
-        query
-      );
-      return reply.send({ success: true, data: result });
-    }
-  );
+  // List Invoices Handler
+  const handleListInvoices = async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = queryInvoicesSchema.parse(request.query);
+    const result = await billingService.listInvoices(
+      request.organization.id,
+      request.user.role,
+      request.user.id,
+      query
+    );
+    return reply.send({ success: true, data: result });
+  };
+
+  app.get('/', { preHandler: [authenticate] }, handleListInvoices);
+  app.get('/invoices', { preHandler: [authenticate] }, handleListInvoices);
 
   // Get Invoice Details with Line Items & Payment History
-  app.get(
-    '/:id',
-    { preHandler: [authenticate] },
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const paramsSchema = z.object({ id: z.string().uuid() });
-      const { id } = paramsSchema.parse(request.params);
+  const handleGetInvoiceById = async (request: FastifyRequest, reply: FastifyReply) => {
+    const paramsSchema = z.object({ id: z.string().uuid() });
+    const { id } = paramsSchema.parse(request.params);
 
-      const invoice = await billingService.getInvoiceById(
-        request.organization.id,
-        request.user.role,
-        request.user.id,
-        id
-      );
-      return reply.send({ success: true, data: invoice });
-    }
-  );
+    const invoice = await billingService.getInvoiceById(
+      request.organization.id,
+      request.user.role,
+      request.user.id,
+      id
+    );
+    return reply.send({ success: true, data: invoice });
+  };
+
+  app.get('/:id', { preHandler: [authenticate] }, handleGetInvoiceById);
+  app.get('/invoices/:id', { preHandler: [authenticate] }, handleGetInvoiceById);
 
   // Record Payment
+  const handleRecordPayment = async (request: FastifyRequest, reply: FastifyReply) => {
+    const paramsSchema = z.object({ id: z.string().uuid() });
+    const { id } = paramsSchema.parse(request.params);
+    const data = recordPaymentSchema.parse(request.body);
+
+    const result = await billingService.recordPayment(
+      request.organization.id,
+      request.user.id,
+      id,
+      data
+    );
+    return reply.status(201).send({ success: true, data: result });
+  };
+
   app.post(
     '/:id/payments',
     { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const paramsSchema = z.object({ id: z.string().uuid() });
-      const { id } = paramsSchema.parse(request.params);
-      const data = recordPaymentSchema.parse(request.body);
-
-      const result = await billingService.recordPayment(
-        request.organization.id,
-        request.user.id,
-        id,
-        data
-      );
-      return reply.status(201).send({ success: true, data: result });
-    }
+    handleRecordPayment
+  );
+  app.post(
+    '/invoices/:id/payments',
+    { preHandler: [authenticate, requireRole('ADMIN', 'STAFF'), verifyCsrf] },
+    handleRecordPayment
   );
 }

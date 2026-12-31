@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '@/app/auth/AuthContext';
 import { NotificationCenter } from '@/features/notifications/NotificationCenter';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
+import { AiAssistantDrawer } from '@/features/ai/AiAssistantDrawer';
 import { Badge } from '@/components/ui/Badge';
 import {
   Truck,
@@ -18,6 +19,8 @@ import {
   X,
   Building2,
   ChevronRight,
+  Database,
+  Sparkles,
 } from 'lucide-react';
 
 export interface AppLayoutProps {
@@ -30,6 +33,7 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
   const { user, organization, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
 
   const role = user?.role || 'CUSTOMER';
 
@@ -72,6 +76,12 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
       roles: ['ADMIN', 'STAFF', 'CUSTOMER'],
     },
     {
+      label: 'Knowledge Base',
+      path: '/knowledge-base',
+      icon: Database,
+      roles: ['ADMIN', 'STAFF'],
+    },
+    {
       label: 'Staff Management',
       path: '/staff',
       icon: Users,
@@ -96,7 +106,7 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row relative">
       {/* Mobile Header Bar */}
       <div className="md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-40">
         <div className="flex items-center gap-2">
@@ -106,6 +116,14 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
           <span className="font-bold text-base tracking-tight">Fleet<span className="text-amber-400">Ops</span></span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsAiDrawerOpen(true)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs shadow-xs"
+            title="Ask FleetOps AI"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI</span>
+          </button>
           <NotificationCenter />
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -215,6 +233,17 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
             <p className="text-xs text-slate-500">Fleet Operations &bull; {organization?.name || 'Multi-Tenant'}</p>
           </div>
           <div className="flex items-center gap-4">
+            <button
+              onClick={() => setIsAiDrawerOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 border border-amber-300 font-bold text-xs transition-all shadow-2xs hover:shadow-xs group cursor-pointer"
+              title="Ask FleetOps AI"
+            >
+              <Sparkles className="w-4 h-4 text-amber-600 group-hover:scale-110 transition-transform" />
+              <span>Ask FleetOps AI</span>
+              <span className="text-[10px] font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200 text-amber-800">
+                RAG
+              </span>
+            </button>
             <NotificationCenter />
             <div className="h-6 w-px bg-slate-200" />
             <div className="flex items-center gap-2.5">
@@ -234,6 +263,20 @@ export function AppLayout({ currentPath, onNavigate, children }: AppLayoutProps)
           {children}
         </div>
       </main>
+
+      {/* Floating Action Button for AI Assistant */}
+      <button
+        onClick={() => setIsAiDrawerOpen(true)}
+        className="fixed bottom-6 right-6 z-40 p-3.5 rounded-full bg-slate-900 text-amber-400 hover:bg-slate-800 border border-slate-700 shadow-xl shadow-slate-950/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-2 group cursor-pointer"
+        title="Open FleetOps AI Assistant"
+        aria-label="Open AI Assistant"
+      >
+        <Sparkles className="w-5 h-5 group-hover:rotate-12 transition-transform" />
+        <span className="hidden sm:inline font-bold text-xs text-white">Ask AI</span>
+      </button>
+
+      {/* AI Assistant Drawer */}
+      <AiAssistantDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
 
       {/* Password Change Modal */}
       <ChangePasswordModal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} />

@@ -66,8 +66,27 @@ export function RentalsPage() {
   const fetchRentals = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.get<RentalRecord[]>('/rentals');
-      setRentals(data || []);
+      const data = await api.get<any>('/rentals');
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      const mapped = items.map((item: any) => {
+        if (item.booking && item.handover) {
+          return {
+            id: item.handover.id,
+            bookingId: item.booking.id,
+            rentalNumber: item.booking.bookingNumber || `RNT-${item.handover.id.slice(0, 8)}`,
+            equipmentId: item.equipment.id,
+            handoverDate: item.handover.handoverDate || item.handover.createdAt,
+            startingMeterHours: item.handover.startMeterHours,
+            startingFuelPercent: item.handover.startFuelLevel,
+            expectedReturnDate: item.booking.endDate,
+            status: item.booking.status,
+            equipment: item.equipment,
+            customer: item.customer,
+          };
+        }
+        return item;
+      });
+      setRentals(mapped);
     } catch {
       setRentals([]);
     } finally {
@@ -77,9 +96,19 @@ export function RentalsPage() {
 
   const fetchApprovedBookings = useCallback(async () => {
     try {
-      const data = await api.get<BookingRecord[]>('/bookings');
-      // Only bookings that are APPROVED and not yet handed over
-      const approved = (data || []).filter((b) => b.status === 'APPROVED');
+      const data = await api.get<any>('/bookings');
+      const raw = Array.isArray(data) ? data : (data?.items || []);
+      const mapped: BookingRecord[] = raw.map((item: any) => {
+        if (item.booking) {
+          return {
+            ...item.booking,
+            equipment: item.equipment,
+            customer: item.customer,
+          };
+        }
+        return item;
+      });
+      const approved = mapped.filter((b) => b.status === 'APPROVED');
       setApprovedBookings(approved);
       if (approved.length > 0 && !selectedBookingId) {
         setSelectedBookingId(approved[0].id);
@@ -139,6 +168,7 @@ export function RentalsPage() {
     try {
       const feePaise = Math.round(parseFloat(damageFeeRupees || '0') * 100);
       await api.post(`/rentals/${returnRental.id}/return`, {
+        bookingId: returnRental.bookingId,
         returnMeterHours: parseFloat(endMeter) || 0,
         returnFuelPercent: parseInt(endFuel, 10) || 100,
         conditionStatus: condition,

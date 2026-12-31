@@ -36,8 +36,17 @@ export function StaffPage() {
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.get<UserRecord[]>('/auth/users');
-      setUsers(data || []);
+      const res = await api.get<any>('/auth/users');
+      const list = Array.isArray(res) ? res : (res?.items || []);
+      const mapped = list.map((u: any) => ({
+        id: u.id,
+        name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'User',
+        email: u.email,
+        role: u.role,
+        organizationId: u.organizationId,
+        createdAt: u.createdAt,
+      }));
+      setUsers(mapped);
     } catch {
       setUsers([]);
     } finally {
@@ -59,9 +68,15 @@ export function StaffPage() {
       return;
     }
 
+    const nameParts = name.trim().split(/\s+/);
+    const firstName = nameParts[0] || 'Staff';
+    const lastName = nameParts.slice(1).join(' ') || 'Member';
+
     setIsSubmitting(true);
     try {
       await api.post('/auth/staff', {
+        firstName,
+        lastName,
         name: name.trim(),
         email: email.trim(),
         password,

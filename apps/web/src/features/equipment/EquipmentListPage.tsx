@@ -46,8 +46,9 @@ export function EquipmentListPage({ onNavigateToBooking }: EquipmentListPageProp
 
   const fetchCategories = useCallback(async () => {
     try {
-      const data = await api.get<Category[]>('/equipment/categories');
-      setCategories(data || []);
+      const data = await api.get<any>('/equipment/categories');
+      const list = Array.isArray(data) ? data : (data?.items || []);
+      setCategories(list);
     } catch {
       // Ignore
     }
@@ -62,8 +63,9 @@ export function EquipmentListPage({ onNavigateToBooking }: EquipmentListPageProp
       if (statusFilter) params.append('status', statusFilter);
 
       const queryStr = params.toString() ? `?${params.toString()}` : '';
-      const data = await api.get<EquipmentItem[]>(`/equipment${queryStr}`);
-      setEquipment(data || []);
+      const data = await api.get<any>(`/equipment${queryStr}`);
+      const list = Array.isArray(data) ? data : (data?.items || []);
+      setEquipment(list);
     } catch {
       setEquipment([]);
     } finally {

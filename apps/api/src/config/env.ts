@@ -15,6 +15,8 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters').default('super_secret_fleetops_production_key_32_chars_min'),
   COOKIE_SECRET: z.string().min(32, 'COOKIE_SECRET must be at least 32 characters').default('super_secret_fleetops_cookie_key_32_chars_min'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  AI_SERVICE_URL: z.string().url().default('http://127.0.0.1:8000'),
+  AI_INTERNAL_SERVICE_KEY: z.string().default('fleetops_ai_secret_internal_key_2026'),
 });
 
 const parsed = envSchema.safeParse(process.env);

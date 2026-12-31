@@ -21,7 +21,13 @@ export async function bookingsRoutes(app: FastifyInstance) {
         request.organization.id,
         query
       );
-      return reply.send({ success: true, data: result });
+      return reply.send({
+        success: true,
+        data: {
+          ...result,
+          isAvailable: result.available,
+        },
+      });
     }
   );
 

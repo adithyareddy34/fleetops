@@ -91,15 +91,12 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-Ensure `.env` contains:
-```env
-PORT=3000
-HOST=0.0.0.0
-NODE_ENV=development
-DATABASE_URL=postgresql://postgres:postgrespassword@localhost:5439/fleetops_db
-COOKIE_SECRET=fleetops-super-secure-cookie-secret-key-at-least-32-chars-long!
-CORS_ORIGIN=http://localhost:5173
-```
+Set `DATABASE_URL` and `TEST_DATABASE_URL` to the separate local databases
+`fleetops_db` and `fleetops_test_db`. Use the local credentials from
+`infrastructure/compose.yaml` and port 5439. Generate separate values for
+`SESSION_SECRET` and `COOKIE_SECRET` with `openssl rand -hex 32` for each.
+For local AI, set `AI_INTERNAL_SERVICE_KEY` and the AI service’s
+`INTERNAL_SERVICE_KEY` to the same independently generated value.
 
 ### 3. Start Database
 Launch the PostgreSQL 16 container with `btree_gist`:
@@ -169,21 +166,17 @@ pnpm test
 
 ## Production Deployment
 
-### Docker Multi-Stage Build
-Build the container image:
+Copy `infrastructure/.env.production.example` to `infrastructure/.env.production`.
+Set `POSTGRES_PASSWORD`, `SESSION_SECRET`, `COOKIE_SECRET` and `AI_SERVICE_SECRET`
+to separate random values. Use `openssl rand -hex 32` for each so the database
+password is URL-safe. Set your domain and CORS origin. If either provider uses
+Gemini, also set `GEMINI_API_KEY`. Keep the populated file out of Git.
+
+Validate the configuration without printing secrets, then start the stack.
 
 ```bash
-docker build -f infrastructure/docker/Dockerfile.api -t fleetops-api:latest .
-```
-
-Run container:
-
-```bash
-docker run -d \
-  -p 3000:3000 \
-  -e DATABASE_URL="postgresql://user:password@host:5432/fleetops_db" \
-  -e COOKIE_SECRET="production-cryptographic-secret-at-least-32-bytes-long" \
-  fleetops-api:latest
+docker compose --env-file infrastructure/.env.production -f infrastructure/docker-compose.prod.yaml config --quiet
+docker compose --env-file infrastructure/.env.production -f infrastructure/docker-compose.prod.yaml up -d
 ```
 
 ---

@@ -2,7 +2,7 @@ name: FleetOps CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'feat/**']
   pull_request:
     branches: [main, master]
 
@@ -13,7 +13,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgrespassword
@@ -21,10 +21,10 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
+          --health-cmd "pg_isready -U postgres -d fleetops_test_db"
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
 
     steps:
       - name: Checkout repository
@@ -44,10 +44,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Shared Contracts
+        run: pnpm --filter @fleetops/contracts build
+
       - name: Typecheck Workspace
         run: |
           pnpm --filter @fleetops/contracts typecheck
           pnpm --filter @fleetops/api typecheck
+          pnpm --filter @fleetops/web typecheck
 
       - name: Run Build
         run: pnpm build
@@ -57,9 +61,105 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fleetops_test_db
         run: pnpm --filter @fleetops/api db:migrate
 
-      - name: Run Integration Tests with PostgreSQL
+      - name: Run Fastify Backend Tests with PostgreSQL
         env:
           DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fleetops_test_db
+          TEST_DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fleetops_test_db
           NODE_ENV: test
           COOKIE_SECRET: test-secret-super-long-string-for-fleetops-ci-testing-key-32b
+          SESSION_SECRET: test-session-secret-super-long-string-for-ci-testing-key-32b
         run: pnpm --filter @fleetops/api test
+
+      - name: Run Frontend Tests
+        run: pnpm --filter @fleetops/web test
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install AI Service Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r apps/ai-service/requirements.txt pytest-asyncio httpx
+
+      - name: Run AI Service Tests
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@localhost:5432/fleetops_test_db
+          INTERNAL_SERVICE_KEY: fleetops_ai_secret_internal_key_2026
+        run: |
+          cd apps/ai-service
+          pytest -v
+
+  docker-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build, start and probe the full FleetOps stack
+        shell: bash
+        env:
+          COMPOSE_FILE: infrastructure/docker-compose.prod.yaml
+          COMPOSE_PROJECT_NAME: fleetops-smoke
+          HTTP_PORT: "18080"
+          EMBEDDING_PROVIDER: mock
+          LLM_PROVIDER: mock
+        run: |
+          set -euo pipefail
+          set +x
+          for key in POSTGRES_PASSWORD SESSION_SECRET COOKIE_SECRET AI_SERVICE_SECRET GEMINI_API_KEY; do
+            value="$(openssl rand -hex 32)"
+            if [[ "$key" == GEMINI_API_KEY ]]; then value="dummy-$value"; fi
+            printf '::add-mask::%s\n' "$value"
+            export "$key=$value"
+          done
+          unset value
+
+          cleanup() {
+            status=$?
+            if (( status != 0 )); then
+              docker compose ps --all || true
+              docker compose logs --no-color --tail 200 || true
+            fi
+            docker compose down --volumes --remove-orphans || status=1
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          docker compose config --quiet
+          docker compose up --build --detach --wait --wait-timeout 240
+          docker compose ps
+          for service in postgres api ai-service web; do
+            id="$(docker compose ps -q "$service")"
+            test "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy
+          done
+
+          echo 'Checking PostgreSQL and running the existing API migrations'
+          docker compose exec -T postgres sh -ec \
+            'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atc "SELECT 1"' | grep -Fx 1
+          docker compose exec -T api node apps/api/dist/db/migrate.js
+
+          echo 'Checking API health and database connectivity'
+          docker compose exec -T api curl -fsS --max-time 10 http://127.0.0.1:4000/health |
+            jq -e '.status == "ok" and .service == "fleetops-api"'
+          docker compose exec -T api curl -fsS --max-time 10 http://127.0.0.1:4000/ready |
+            jq -e '.status == "ready" and .database == "connected"'
+
+          echo 'Checking AI health, mock providers and pgvector readiness'
+          docker compose exec -T ai-service curl -fsS --max-time 10 http://127.0.0.1:8000/health |
+            jq -e '.status == "healthy" and .embedding_provider == "mock" and .llm_provider == "mock"'
+          docker compose exec -T ai-service curl -fsS --max-time 10 http://127.0.0.1:8000/readiness |
+            jq -e '.status == "ready" and .database == "connected" and .pgvector_extension == "available"'
+
+          echo 'Checking the published frontend and its compiled JavaScript'
+          base="http://127.0.0.1:$HTTP_PORT"
+          html="$(curl -fsS --max-time 10 "$base/")"
+          grep -Fq '<div id="root">' <<< "$html"
+          asset="$(grep -oE 'src="/assets/[^"]+\.js"' <<< "$html" | cut -d '"' -f 2)"
+          test -n "$asset"
+          curl -fsS --max-time 10 "$base$asset" -o /dev/null -w '%{content_type}' | grep -i javascript

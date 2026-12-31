@@ -27,8 +27,9 @@ export function AuditPage() {
   const fetchLogs = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.get<AuditLogItem[]>('/audit');
-      setLogs(data || []);
+      const data = await api.get<any>('/audit');
+      const list = Array.isArray(data) ? data : (data?.items || []);
+      setLogs(list);
     } catch {
       setLogs([]);
     } finally {

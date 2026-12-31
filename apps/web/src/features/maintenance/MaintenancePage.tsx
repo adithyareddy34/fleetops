@@ -63,8 +63,20 @@ export function MaintenancePage() {
   const fetchMaintenance = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await api.get<MaintenanceRecord[]>('/maintenance');
-      setTickets(data || []);
+      const data = await api.get<any>('/maintenance');
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      const mapped: MaintenanceRecord[] = items.map((item: any) => {
+        if (item.maintenance) {
+          return {
+            ...item.maintenance,
+            title: item.maintenance.description || 'Preventative Maintenance',
+            description: item.maintenance.notes,
+            equipment: item.equipment,
+          };
+        }
+        return item;
+      });
+      setTickets(mapped);
     } catch {
       setTickets([]);
     } finally {
@@ -74,10 +86,11 @@ export function MaintenancePage() {
 
   const fetchEquipment = useCallback(async () => {
     try {
-      const data = await api.get<EquipmentItem[]>('/equipment');
-      setEquipmentList(data || []);
-      if (data && data.length > 0 && !selectedEquipmentId) {
-        setSelectedEquipmentId(data[0].id);
+      const data = await api.get<any>('/equipment');
+      const items = Array.isArray(data) ? data : (data?.items || []);
+      setEquipmentList(items);
+      if (items.length > 0 && !selectedEquipmentId) {
+        setSelectedEquipmentId(items[0].id);
       }
     } catch {
       setEquipmentList([]);
