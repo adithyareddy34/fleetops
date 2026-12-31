@@ -81,7 +81,7 @@ services:
     networks:
       - fleetops_internal
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:4000/api/v1/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:4000/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
