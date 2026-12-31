@@ -11,9 +11,9 @@
 ### 1.1 Health Check Endpoints
 | Component | Endpoint | Protocol | Expected Status |
 |---|---|---|---|
-| **Fastify API Gateway** | `GET /api/v1/health` | HTTP/1.1 | `200 OK` `{"status":"ok","timestamp":"..."}` |
-| **Python AI Service** | `GET /health` | HTTP/1.1 | `200 OK` `{"status":"healthy","service":"fleetops-ai"}` |
-| **AI Gateway Health** | `GET /api/v1/ai/health` | HTTP/1.1 | `200 OK` `{"status":"healthy","service":"ai-microservice"}` |
+| **Fastify API Gateway** | `GET /health` | HTTP/1.1 | `200 OK` `{"status":"ok","timestamp":"..."}` |
+| **Python AI Service** | `GET /health` | HTTP/1.1 | `200 OK` `{"status":"healthy","service":"fleetops-ai-service"}` |
+| **AI Gateway Health** (signed-in session) | `GET /api/v1/ai/health` | HTTP/1.1 | `200 OK` `{"status":"healthy","service":"ai-microservice"}` |
 | **PostgreSQL Database** | `pg_isready -h localhost -p 5432 -U fleetops_user` | TCP | Exit Code 0 |
 
 ### 1.2 Structured Logging Standard
@@ -29,12 +29,12 @@
 Migrations are managed via Drizzle ORM. Execute forward migrations inside the API container:
 ```bash
 # In production container or CI CD runner:
-pnpm --filter @fleetops/api db:migrate
+node apps/api/dist/db/migrate.js
 ```
 *Rule*: Never run destructive down migrations on a live database without full verified backup.
 
 ### 2.2 Backup & Recovery Procedures
-Automated backups run daily at 02:00 UTC via `infrastructure/scripts/backup.sh`.
+Schedule [backup.sh](../infrastructure/scripts/backup.sh) on the host that runs the database.
 
 **Manual On-Demand Backup**:
 ```bash
@@ -88,7 +88,7 @@ Different embedding models produce vectors in incompatible geometric coordinates
 - **Symptom**: Chat drawer displays `Unable to process request: The AI service is temporarily unavailable.`
 - **Diagnosis**:
   1. Check AI service container logs: `docker logs fleetops-ai-service-prod`.
-  2. Check Fastify AI health: `curl http://localhost:4000/api/v1/ai/health`.
+  2. Check `/api/v1/ai/health` from a signed-in session or probe `http://localhost:8000/health` inside the AI container.
   3. Verify database connectivity: Ensure PostgreSQL container is healthy and port 5432 is accessible.
 - **Fallback**: The core SaaS rental workflows (bookings, dispatch, return, billing) operate 100% independently of the AI service. If the AI service is offline, all non-AI business functions continue working without disruption.
 

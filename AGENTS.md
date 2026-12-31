@@ -14,4 +14,4 @@
 3. **Verification**:
    - Never claim tests passed without executing them.
    - Run integration tests against real PostgreSQL.
-   - Maintain `docs/IMPLEMENTATION_PROGRESS.md` after each completed milestone.
+   - Record completed work and verification results in the pull request.
