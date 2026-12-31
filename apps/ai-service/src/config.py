@@ -1,7 +1,7 @@
 """FleetOps AI Service - Configuration and Settings"""
 
 from typing import Literal
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +53,14 @@ class Settings(BaseSettings):
 
     # Tenant Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 60
+
+    @field_validator("GEMINI_API_KEY")
+    @classmethod
+    def require_production_gemini_key(cls, value: str, info: ValidationInfo) -> str:
+        providers = (info.data.get("EMBEDDING_PROVIDER"), info.data.get("LLM_PROVIDER"))
+        if info.data.get("ENVIRONMENT") == "production" and "gemini" in providers and not value.strip():
+            raise ValueError("Set GEMINI_API_KEY when a production provider uses Gemini")
+        return value
 
 
 settings = Settings()

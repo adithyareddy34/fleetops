@@ -141,3 +141,4 @@
 - *Stage 8*: Production RAG knowledge engine, pgvector HNSW indexing, Fastify AI gateway, React chat & knowledge base, operational tool calling, and voice assistant fully implemented and documented.
 - *Stage 9*: Final enterprise release verification, Gemini `text-embedding-005` upgrade, vector space tracking, booking idempotency, Node 22 LTS Docker images, 130/130 tests passing, GitHub Actions CI green, PR #1 ready for merge.
 
+- *Production configuration*: Compose requires the database password, cookie secret, session secret and shared AI secret. Production Gemini providers also require an API key. Local verification passed 84 API, 19 web, 35 AI and 12 Compose tests. Compose startup was checked in dry-run mode.

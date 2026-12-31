@@ -2,6 +2,8 @@
 
 import math
 import pytest
+from pydantic import ValidationError
+from src.config import Settings
 from src.core.errors import ProviderException
 from src.services.embeddings.gemini import GeminiEmbeddingProvider
 from src.services.embeddings.mock import MockEmbeddingProvider
@@ -94,3 +96,27 @@ async def test_gemini_providers_require_api_key():
     with pytest.raises(ProviderException) as exc_llm:
         await llm.generate_grounded_answer("test", [{"content": "sample"}])
     assert "GEMINI_API_KEY is not configured" in str(exc_llm.value)
+
+
+@pytest.mark.parametrize("provider", ["EMBEDDING_PROVIDER", "LLM_PROVIDER"])
+@pytest.mark.parametrize("key", [None, "", "   "])
+def test_production_gemini_requires_key(monkeypatch, provider, key):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    if key is not None:
+        monkeypatch.setenv("GEMINI_API_KEY", key)
+    with pytest.raises(ValidationError, match="Set GEMINI_API_KEY"):
+        Settings(_env_file=None, ENVIRONMENT="production", **{provider: "gemini"})
+
+
+def test_production_mock_needs_no_gemini_key():
+    Settings(
+        _env_file=None,
+        ENVIRONMENT="production",
+        EMBEDDING_PROVIDER="mock",
+        LLM_PROVIDER="mock",
+        GEMINI_API_KEY="",
+    )
+
+
+def test_production_gemini_accepts_configured_key():
+    Settings(_env_file=None, ENVIRONMENT="production", LLM_PROVIDER="gemini", GEMINI_API_KEY="test-only")

@@ -3,6 +3,7 @@
 import uuid
 import pytest
 from httpx import AsyncClient
+from src.config import settings
 
 
 @pytest.mark.asyncio
@@ -104,7 +105,7 @@ async def test_inter_service_authentication_enforcement(
     res_no_org = await client.post(
         "/api/v1/ai/query",
         json={"query": "test query"},
-        headers={"X-Internal-Service-Key": "fleetops_ai_secret_internal_key_2026"},
+        headers={"X-Internal-Service-Key": settings.INTERNAL_SERVICE_KEY},
     )
     assert res_no_org.status_code == 400
     assert res_no_org.json()["error"]["code"] == "ORGANIZATION_CONTEXT_REQUIRED"
@@ -114,7 +115,7 @@ async def test_inter_service_authentication_enforcement(
         "/api/v1/ai/query",
         json={"query": "test query"},
         headers={
-            "X-Internal-Service-Key": "fleetops_ai_secret_internal_key_2026",
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_KEY,
             "X-Organization-Id": "not-a-valid-uuid",
         },
     )

@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fleetops_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fleetops_prod_secret_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-fleetops_db}
     volumes:
       - fleetops_prod_pg_data:/var/lib/postgresql/data
@@ -31,11 +31,11 @@ services:
     restart: unless-stopped
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fleetops_user}:${POSTGRES_PASSWORD:-fleetops_prod_secret_password}@postgres:5432/${POSTGRES_DB:-fleetops_db}
-      INTERNAL_SERVICE_KEY: ${AI_SERVICE_SECRET:-fleetops_ai_secret_internal_key_2026}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fleetops_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fleetops_db}
+      INTERNAL_SERVICE_KEY: ${AI_SERVICE_SECRET:?Set AI_SERVICE_SECRET}
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-mock}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_API_KEY:
       GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
       GEMINI_LLM_MODEL: ${GEMINI_LLM_MODEL:-gemini-1.5-flash}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -65,10 +65,11 @@ services:
       NODE_ENV: production
       PORT: 4000
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-fleetops_user}:${POSTGRES_PASSWORD:-fleetops_prod_secret_password}@postgres:5432/${POSTGRES_DB:-fleetops_db}
-      SESSION_SECRET: ${SESSION_SECRET:-change_in_production_to_a_64_character_hex_secret}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fleetops_user}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fleetops_db}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      COOKIE_SECRET: ${COOKIE_SECRET:?Set COOKIE_SECRET}
       AI_SERVICE_URL: http://ai-service:8000
-      AI_INTERNAL_SERVICE_KEY: ${AI_SERVICE_SECRET:-fleetops_ai_secret_internal_key_2026}
+      AI_INTERNAL_SERVICE_KEY: ${AI_SERVICE_SECRET:?Set AI_SERVICE_SECRET}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-localhost}
       SECURE_COOKIES: ${SECURE_COOKIES:-false}

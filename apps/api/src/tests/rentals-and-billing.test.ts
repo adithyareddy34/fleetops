@@ -11,6 +11,10 @@ describe('Stage 3: Rental Operations, Maintenance & Deterministic Billing', () =
   let bookingId = '';
   let invoiceId = '';
 
+  // Keep the return inside a two-day rental, regardless of the calendar date.
+  const now = Date.now();
+  const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString();
+
   beforeAll(async () => {
     app = buildApp();
     await app.ready();
@@ -65,15 +69,15 @@ describe('Stage 3: Rental Operations, Maintenance & Deterministic Billing', () =
     const custCookies = custRes.headers['set-cookie'];
     customerCookie = Array.isArray(custCookies) ? custCookies.join('; ') : (custCookies as string);
 
-    // 4. Create and Approve a Booking: Nov 10 to Nov 12 (2 days)
+    // 4. Create and approve a two-day booking spanning today
     const bookRes = await app.inject({
       method: 'POST',
       url: '/api/v1/bookings',
       headers: { cookie: customerCookie },
       payload: {
         equipmentId,
-        startDate: '2026-11-10T08:00:00.000Z',
-        endDate: '2026-11-12T08:00:00.000Z',
+        startDate: day(-1),
+        endDate: day(1),
       },
     });
     bookingId = JSON.parse(bookRes.payload).data.id;
@@ -92,15 +96,15 @@ describe('Stage 3: Rental Operations, Maintenance & Deterministic Billing', () =
 
   describe('Maintenance Conflicts & Unified Allocations', () => {
     it('rejects maintenance schedule that clashes with an approved booking (409 Conflict)', async () => {
-      // Clashes with Nov 10-12 booking
+      // Overlaps the second day of the booking
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/maintenance',
         headers: { cookie: adminCookie },
         payload: {
           equipmentId,
-          startDate: '2026-11-11T00:00:00.000Z',
-          endDate: '2026-11-13T00:00:00.000Z',
+          startDate: day(0),
+          endDate: day(2),
           description: 'Emergency hydraulic pump replacement',
         },
       });
@@ -117,8 +121,8 @@ describe('Stage 3: Rental Operations, Maintenance & Deterministic Billing', () =
         headers: { cookie: adminCookie },
         payload: {
           equipmentId,
-          startDate: '2026-11-20T08:00:00.000Z',
-          endDate: '2026-11-22T18:00:00.000Z',
+          startDate: day(9),
+          endDate: day(11),
           description: '500-hour preventative engine oil & filter service',
           estimatedCostPaise: 4500000, // ₹45,000
         },
