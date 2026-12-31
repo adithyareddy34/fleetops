@@ -142,3 +142,4 @@
 - *Stage 9*: Final enterprise release verification, Gemini `text-embedding-005` upgrade, vector space tracking, booking idempotency, Node 22 LTS Docker images, 130/130 tests passing, GitHub Actions CI green, PR #1 ready for merge.
 
 - *Production configuration*: Compose requires the database password, cookie secret, session secret and shared AI secret. Production Gemini providers also require an API key. Local verification passed 84 API, 19 web, 35 AI and 12 Compose tests. Compose startup was checked in dry-run mode.
+- *Service key validation*: Both services require a nonblank shared key at startup. CI generates a temporary key for each validation run. Local verification passed 88 API, 19 web, 39 AI and 12 Compose configuration tests.

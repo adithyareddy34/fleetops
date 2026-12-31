@@ -85,18 +85,33 @@ fleetops/
 - [Docker](https://www.docker.com/) & Docker Compose
 
 ### 2. Environment Configuration
-Copy `.env.example` to `.env`:
+Copy the templates once. Keep any existing local files.
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
+cp -n apps/ai-service/.env.example apps/ai-service/.env
 ```
 
 Set `DATABASE_URL` and `TEST_DATABASE_URL` to the separate local databases
 `fleetops_db` and `fleetops_test_db`. Use the local credentials from
 `infrastructure/compose.yaml` and port 5439. Generate separate values for
 `SESSION_SECRET` and `COOKIE_SECRET` with `openssl rand -hex 32` for each.
-For local AI, set `AI_INTERNAL_SERVICE_KEY` and the AI service’s
-`INTERNAL_SERVICE_KEY` to the same independently generated value.
+
+Both services require a shared key at startup, even with mock AI providers.
+Generate a fresh key **once** in a private local terminal with `openssl rand -hex 32`
+or, in PowerShell, `python -c "import secrets; print(secrets.token_hex(32))"`.
+Paste the same 64 hex characters into both blank entries.
+
+| Local file | Variable |
+| --- | --- |
+| `.env` at the repository root | `AI_INTERNAL_SERVICE_KEY` |
+| `apps/ai-service/.env` | `INTERNAL_SERVICE_KEY` |
+
+Set the AI database URLs in `apps/ai-service/.env` using the template’s
+`postgresql+asyncpg` format. Keep both local files out of Git. A missing or
+blank key stops startup. Different keys cause the AI service to reject API
+requests. Production Compose supplies both variables from its own
+`AI_SERVICE_SECRET`.
 
 ### 3. Start Database
 Launch the PostgreSQL 16 container with `btree_gist`:
